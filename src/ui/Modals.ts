@@ -1,5 +1,11 @@
+import {
+  GACHA_CATALOG,
+  GACHA_PULL_COST,
+  type GachaItemDef,
+} from '../data/gacha';
 import { DECORATION_CATALOG, STALL_CATALOG } from '../data/stalls';
 import type {
+  ActionResult,
   DailyLedger,
   DecorationId,
   StallId,
@@ -183,6 +189,93 @@ export class Modals {
     body.append(list);
 
     const closeBtn = createBtn('btn-primary-cta', '關閉圖鑑', () => {
+      this.close();
+    });
+    footer.append(closeBtn);
+  }
+
+  public showGacha(
+    initialTokens: number,
+    initialCollectedIds: readonly string[],
+    onPull: () => ActionResult<{ item: GachaItemDef; isNew: boolean }>,
+  ): void {
+    const { body, footer } = this.createModalShell(
+      '🎁 夜市扭蛋機 & 臺灣味收藏櫃',
+      true,
+    );
+
+    let tokens = initialTokens;
+    let collected = [...initialCollectedIds];
+
+    const machineBox = createEl('div', 'gacha-machine-box');
+    const tokenLine = createEl(
+      'div',
+      'gacha-token-status',
+      `🪙 目前代幣：${tokens} 枚（每次需 ${GACHA_PULL_COST} 枚｜玩攤位小遊戲就能賺代幣！）`,
+    );
+    const capsuleDisplay = createEl('div', 'gacha-capsule-stage', '🟡 準備好轉扭蛋了嗎？');
+    const pullBtn = createBtn(
+      tokens >= GACHA_PULL_COST ? 'btn-primary-cta' : 'btn-primary-cta is-disabled',
+      `🎲 轉一次扭蛋！（${GACHA_PULL_COST} 枚代幣）`,
+      () => {
+        const res = onPull();
+        if (!res.ok) {
+          capsuleDisplay.textContent = '😅 代幣不夠囉！快去點擊攤位「🎮 親自顧攤」賺代幣吧！';
+          return;
+        }
+        tokens -= GACHA_PULL_COST;
+        if (res.data.isNew && !collected.includes(res.data.item.id)) {
+          collected.push(res.data.item.id);
+        }
+        tokenLine.textContent = `🪙 目前代幣：${tokens} 枚（每次需 ${GACHA_PULL_COST} 枚｜玩攤位小遊戲就能賺代幣！）`;
+        pullBtn.disabled = tokens < GACHA_PULL_COST;
+        if (pullBtn.disabled) {
+          pullBtn.classList.add('is-disabled');
+        }
+        const newTag = res.data.isNew ? ' ✨新收藏！' : '（重複收藏）';
+        capsuleDisplay.replaceChildren(
+          createEl('div', 'gacha-reveal-icon', res.data.item.icon),
+          createEl(
+            'div',
+            'gacha-reveal-title',
+            `[${res.data.item.rarityLabel}] ${res.data.item.name}${newTag}`,
+          ),
+          createEl('div', 'gacha-reveal-desc', res.data.item.description),
+        );
+        renderGrid();
+      },
+    );
+    pullBtn.disabled = tokens < GACHA_PULL_COST;
+    machineBox.append(tokenLine, capsuleDisplay, pullBtn);
+
+    const collectionTitle = createEl('h3', 'manage-section-title', '');
+    const grid = createEl('div', 'gacha-grid');
+
+    const renderGrid = (): void => {
+      collectionTitle.textContent = `🏆 我的臺灣味收藏（已收集 ${collected.length} / ${GACHA_CATALOG.length}）`;
+      grid.replaceChildren();
+      for (const item of GACHA_CATALOG) {
+        const owned = collected.includes(item.id);
+        const card = createEl(
+          'div',
+          owned ? `gacha-card is-owned rarity-${item.rarity}` : 'gacha-card is-locked',
+        );
+        card.append(
+          createEl('div', 'gacha-card-icon', owned ? item.icon : '❓'),
+          createEl('div', 'gacha-card-name', owned ? item.name : '尚未獲得'),
+          createEl('div', 'gacha-card-rarity', item.rarityLabel),
+        );
+        if (owned) {
+          card.title = item.description;
+        }
+        grid.append(card);
+      }
+    };
+
+    renderGrid();
+    body.append(machineBox, collectionTitle, grid);
+
+    const closeBtn = createBtn('btn-secondary', '關閉扭蛋機', () => {
       this.close();
     });
     footer.append(closeBtn);

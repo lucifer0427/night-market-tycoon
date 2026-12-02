@@ -811,3 +811,332 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   Mini-Game Dialog & Controls (Yes-style Interactive Night Market)
+   ========================================================================== */
+.hud-btn-gacha {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #451a03;
+  border-color: #d97706;
+  font-weight: 900;
+}
+
+.manage-minigame-section {
+  background: linear-gradient(135deg, #fef3c7, #ffedd5);
+  border: 2px solid #f59e0b;
+  border-radius: var(--nm-radius-md);
+  padding: 12px;
+}
+
+.btn-minigame-launch {
+  width: 100%;
+  font-size: 1.05rem;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.72);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.minigame-dialog {
+  width: min(94vw, 520px);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  border: 3px solid #f59e0b;
+  border-radius: 24px;
+  background: #fffbeb;
+  color: var(--nm-ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.minigame-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.minigame-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #fb923c, #ef4444);
+  color: #ffffff;
+}
+
+.minigame-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.minigame-stage {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.minigame-status {
+  font-size: 0.98rem;
+  font-weight: 900;
+  color: #9a3412;
+  background: #ffedd5;
+  padding: 6px 14px;
+  border-radius: var(--nm-radius-pill);
+  text-align: center;
+}
+
+.minigame-subtitle {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--nm-ink);
+}
+
+.minigame-big-emoji {
+  font-size: 4rem;
+  line-height: 1.1;
+  user-select: none;
+}
+
+.minigame-feedback {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--nm-ink-muted);
+  text-align: center;
+  min-height: 1.4em;
+}
+
+.minigame-ing-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.minigame-ing-btn {
+  min-height: 48px;
+  padding: 10px 16px;
+  font-size: 0.98rem;
+}
+
+.minigame-ing-btn.is-done {
+  opacity: 0.5;
+  background: #dcfce7;
+  border-color: #22c55e;
+}
+
+.timing-meter-wrap {
+  width: 100%;
+  max-width: 380px;
+  padding: 8px 0;
+}
+
+.timing-meter-track {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  border-radius: var(--nm-radius-pill);
+  background: #e7e5e4;
+  border: 2px solid #a8a29e;
+  overflow: hidden;
+}
+
+.timing-meter-sweet {
+  position: absolute;
+  left: 38%;
+  width: 24%;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #4ade80, #22c55e);
+}
+
+.timing-meter-cursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 6px;
+  background: #dc2626;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.4);
+}
+
+.minigame-action-btn {
+  min-height: 52px;
+  min-width: 220px;
+  font-size: 1.08rem;
+  touch-action: manipulation;
+}
+
+.minigame-canvas {
+  width: 100%;
+  max-width: 440px;
+  height: auto;
+  border-radius: 16px;
+  border: 3px solid #f59e0b;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.minigame-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.minigame-result-rank {
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.minigame-result-score {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.minigame-result-rewards {
+  background: #fef3c7;
+  border: 2px solid #f59e0b;
+  border-radius: var(--nm-radius-md);
+  padding: 12px 18px;
+  font-size: 1rem;
+  font-weight: 900;
+  color: #78350f;
+}
+
+/* Gacha Machine & Collection */
+.gacha-machine-box {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  border: 2px solid #f59e0b;
+  border-radius: var(--nm-radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.gacha-token-status {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #78350f;
+  text-align: center;
+}
+
+.gacha-capsule-stage {
+  width: 100%;
+  min-height: 74px;
+  background: #ffffff;
+  border: 2px dashed #f59e0b;
+  border-radius: var(--nm-radius-md);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.gacha-reveal-icon {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.gacha-reveal-title {
+  font-size: 1.04rem;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.gacha-reveal-desc {
+  font-size: 0.86rem;
+  color: var(--nm-ink-muted);
+}
+
+.gacha-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.gacha-card {
+  border-radius: 12px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  border: 2px solid var(--nm-cream-border);
+  background: var(--nm-white);
+}
+
+.gacha-card.is-locked {
+  background: #f5f5f4;
+  border-color: #d6d3d1;
+  color: var(--nm-ink-muted);
+}
+
+.gacha-card.rarity-rare.is-owned {
+  border-color: #38bdf8;
+  background: #f0f9ff;
+}
+
+.gacha-card.rarity-legendary.is-owned {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.gacha-card-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.gacha-card-name {
+  font-size: 0.84rem;
+  font-weight: 900;
+}
+
+.gacha-card-rarity {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--nm-ink-muted);
+}
+
+@media (max-width: 500px) {
+  .gacha-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Natural interactions: clear focus-visible & press feedback */
+:where(button, [tabindex]):focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+:where(button):not(:disabled):active {
+  scale: 0.97;
+}
+

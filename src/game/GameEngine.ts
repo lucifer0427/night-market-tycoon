@@ -1,14 +1,17 @@
+import type { GachaItemDef } from '../data/gacha';
 import {
   NIGHT_DURATION_SECONDS,
   getEffectivePrepTime,
   getTrafficMultiplier,
 } from '../data/stalls';
 import type {
+  ActionResult,
   DailyLedger,
   DecorationId,
   EconomySnapshot,
   GamePhase,
   ISoundFX,
+  MiniGameResult,
   PlacedStall,
   PricingStrategy,
   StallId,
@@ -42,12 +45,27 @@ export interface IHUD {
   showToast(message: string): void;
 }
 
+export interface IMiniGameOverlay {
+  open(
+    stallId: StallId,
+    stallLevel: number,
+    onComplete: (result: MiniGameResult) => void,
+    onCancel?: () => void,
+  ): void;
+  close(): void;
+}
+
 export interface IModals {
   showSummary(ledger: DailyLedger, popularity: number): void;
   showEncyclopedia(
     unlockedIds: readonly StallId[],
     ownedDecos: readonly DecorationId[],
   ): void;
+  showGacha?: (
+    initialTokens: number,
+    initialCollectedIds: readonly string[],
+    onPull: () => ActionResult<{ item: GachaItemDef; isNew: boolean }>,
+  ) => void;
   showTutorial(): void;
 }
 
@@ -58,6 +76,7 @@ export interface GameEngineDeps {
   soundFX: ISoundFX;
   hud?: IHUD;
   modals?: IModals;
+  miniGames?: IMiniGameOverlay;
 }
 
 interface ActiveCustomer {
@@ -83,6 +102,7 @@ export class GameEngine {
   private readonly soundFX: ISoundFX;
   private hud?: IHUD;
   private modals?: IModals;
+  private miniGames?: IMiniGameOverlay;
 
   private readonly activeCustomers = new Map<string, ActiveCustomer>();
   private readonly activeTips = new Map<number, number>(); // slotIndex -> remainingSec
@@ -91,6 +111,7 @@ export class GameEngine {
   private tipSpawnTimer = TIP_INITIAL_DELAY_SEC;
   private hudSyncTimer = 0;
   private lastRenderedWholeSec = NIGHT_DURATION_SECONDS;
+  private isMiniGameOpen = false;
 
   constructor(deps: GameEngineDeps) {
     this.economy = deps.economy;
@@ -99,6 +120,7 @@ export class GameEngine {
     this.soundFX = deps.soundFX;
     this.hud = deps.hud;
     this.modals = deps.modals;
+    this.miniGames = deps.miniGames;
 
     const snap = this.economy.getSnapshot();
     this.soundFX.setMuted(snap.soundMuted);
@@ -115,9 +137,16 @@ export class GameEngine {
     }
   }
 
-  public attachUI(hud: IHUD, modals: IModals): void {
+  public attachUI(
+    hud: IHUD,
+    modals: IModals,
+    miniGames?: IMiniGameOverlay,
+  ): void {
     this.hud = hud;
     this.modals = modals;
+    if (miniGames) {
+      this.miniGames = miniGames;
+    }
     this.hud.render(this.economy.getSnapshot());
   }
 
@@ -132,6 +161,7 @@ export class GameEngine {
       onToggleMute: () => this.toggleMute(),
       onResetSave: () => this.resetSave(),
       onCompleteTutorial: () => this.completeTutorial(),
+      onPlayMiniGame: (slotIndex) => this.openMiniGame(slotIndex),
     };
   }
 
@@ -143,6 +173,52 @@ export class GameEngine {
     this.soundFX.playClick();
     const snap = this.economy.getSnapshot();
     this.modals?.showEncyclopedia(snap.unlockedEncyclopedia, snap.decorations);
+  }
+
+  public openGacha(): void {
+    this.soundFX.playClick();
+    const snap = this.economy.getSnapshot();
+    this.modals?.showGacha?.(
+      snap.gachaTokens,
+      snap.collectedGachaIds,
+      () => {
+        const res = this.economy.pullGacha();
+        if (res.ok) {
+          this.soundFX.playUpgrade();
+          this.saveManager.save(this.economy.toSaveData());
+          this.hud?.render(this.economy.getSnapshot());
+        } else {
+          this.soundFX.playClick();
+        }
+        return res;
+      },
+    );
+  }
+
+  public openMiniGame(slotIndex: number): void {
+    const snap = this.economy.getSnapshot();
+    const stall = snap.stalls.find((s) => s.slotIndex === slotIndex);
+    if (!stall || !this.miniGames) {
+      return;
+    }
+    this.soundFX.playClick();
+    this.isMiniGameOpen = true;
+    this.miniGames.open(
+      stall.stallId,
+      stall.level,
+      (result) => {
+        this.isMiniGameOpen = false;
+        this.economy.awardMiniGameReward(result.coinsEarned, result.tokensEarned);
+        this.saveManager.save(this.economy.toSaveData());
+        this.hud?.render(this.economy.getSnapshot());
+        this.hud?.showToast(
+          `🎉 小遊戲完成！獲得 $${result.coinsEarned} 金幣 ＋ 🪙 ${result.tokensEarned} 枚扭蛋代幣！`,
+        );
+      },
+      () => {
+        this.isMiniGameOpen = false;
+      },
+    );
   }
 
   public openTutorial(): void {
@@ -160,6 +236,15 @@ export class GameEngine {
     const clampedDt = Number.isFinite(dt)
       ? Math.min(Math.max(dt, 0), MAX_TICK_DT)
       : 0;
+
+    if (this.isMiniGameOpen) {
+      if (shouldRender) {
+        this.world.update(0);
+      } else {
+        this.world.update(0, false);
+      }
+      return;
+    }
 
     const snap = this.economy.getSnapshot();
     if (snap.phase === 'open') {

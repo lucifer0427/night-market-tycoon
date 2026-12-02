@@ -1,3 +1,4 @@
+import { STARTING_GACHA_TOKENS, findGachaById } from '../data/gacha';
 import {
   MAX_POPULARITY,
   MIN_POPULARITY,
@@ -45,10 +46,12 @@ export class SaveManager {
       savedAt: Date.now(),
       day: 1,
       coins: STARTING_COINS,
+      gachaTokens: STARTING_GACHA_TOKENS,
       popularity: STARTING_POPULARITY,
       stalls: [],
       decorations: [],
       unlockedEncyclopedia: [],
+      collectedGachaIds: [],
       soundMuted: false,
       tutorialCompleted: false,
     };
@@ -224,15 +227,44 @@ export class SaveManager {
       validatedEncyclopedia.push(id as StallId);
     }
 
+    let gachaTokens = STARTING_GACHA_TOKENS;
+    if (record.gachaTokens !== undefined) {
+      if (
+        typeof record.gachaTokens !== 'number' ||
+        !Number.isInteger(record.gachaTokens) ||
+        record.gachaTokens < 0
+      ) {
+        return null;
+      }
+      gachaTokens = record.gachaTokens;
+    }
+
+    const collectedGachaIds: string[] = [];
+    if (record.collectedGachaIds !== undefined) {
+      if (!Array.isArray(record.collectedGachaIds)) {
+        return null;
+      }
+      const seenGacha = new Set<string>();
+      for (const gid of record.collectedGachaIds) {
+        if (typeof gid !== 'string' || !findGachaById(gid) || seenGacha.has(gid)) {
+          return null;
+        }
+        seenGacha.add(gid);
+        collectedGachaIds.push(gid);
+      }
+    }
+
     return {
       version: SAVE_VERSION,
       savedAt: record.savedAt,
       day: record.day,
       coins: record.coins,
+      gachaTokens,
       popularity: record.popularity,
       stalls: validatedStalls,
       decorations: validatedDecorations,
       unlockedEncyclopedia: validatedEncyclopedia,
+      collectedGachaIds,
       soundMuted: record.soundMuted,
       tutorialCompleted: record.tutorialCompleted,
     };

@@ -61,15 +61,25 @@ export interface DailyLedger {
   salesByStall: Record<StallId, number>;
 }
 
+export interface MiniGameResult {
+  stallId: StallId;
+  coinsEarned: number;
+  tokensEarned: number;
+  scoreLabel: string;
+  rankLabel: string;
+}
+
 export interface EconomySnapshot {
   day: number;
   phase: GamePhase;
   coins: number;
+  gachaTokens: number;
   popularity: number; // 1.0 to 5.0
   timeRemainingSec: number;
   stalls: readonly PlacedStall[];
   decorations: readonly DecorationId[];
   unlockedEncyclopedia: readonly StallId[];
+  collectedGachaIds: readonly string[];
   currentLedger: DailyLedger;
   soundMuted: boolean;
   tutorialCompleted: boolean;
@@ -77,6 +87,7 @@ export interface EconomySnapshot {
 
 export type ActionErrorReason =
   | 'INSUFFICIENT_COINS'
+  | 'INSUFFICIENT_TOKENS'
   | 'MAX_LEVEL'
   | 'INVALID_SLOT'
   | 'SLOT_OCCUPIED'
@@ -94,10 +105,12 @@ export interface SaveData {
   savedAt: number;
   day: number;
   coins: number;
+  gachaTokens?: number;
   popularity: number;
   stalls: PlacedStall[];
   decorations: DecorationId[];
   unlockedEncyclopedia: StallId[];
+  collectedGachaIds?: string[];
   soundMuted: boolean;
   tutorialCompleted: boolean;
 }
@@ -117,6 +130,7 @@ export interface UIActions {
   onToggleMute(): void;
   onResetSave(): void;
   onCompleteTutorial(): void;
+  onPlayMiniGame?: (slotIndex: number) => void;
 }
 
 export interface ISoundFX {

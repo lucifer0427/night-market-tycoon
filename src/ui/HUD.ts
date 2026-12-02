@@ -19,6 +19,7 @@ export interface HUDCallbacks {
   onOpenEncyclopedia?: () => void;
   onOpenTutorial?: () => void;
   onOpenDecoDrawer?: () => void;
+  onOpenGacha?: () => void;
 }
 
 type DrawerMode =
@@ -66,6 +67,7 @@ export class HUD {
   private readonly drawerHostEl: HTMLDivElement;
 
   private readonly coinsValueEl: HTMLSpanElement;
+  private readonly tokensValueEl: HTMLSpanElement;
   private readonly popValueEl: HTMLSpanElement;
   private readonly nightLabelEl: HTMLSpanElement;
   private readonly timerTextEl: HTMLSpanElement;
@@ -105,6 +107,10 @@ export class HUD {
     this.coinsValueEl = createEl('span', 'hud-stat-value', '$0');
     coinsPill.append(createEl('span', undefined, '💰 金幣'), this.coinsValueEl);
 
+    const tokensPill = createEl('div', 'hud-stat-pill');
+    this.tokensValueEl = createEl('span', 'hud-stat-value', '0');
+    tokensPill.append(createEl('span', undefined, '🪙 代幣'), this.tokensValueEl);
+
     const popPill = createEl('div', 'hud-stat-pill');
     this.popValueEl = createEl('span', 'hud-stat-value', '1.0');
     popPill.append(createEl('span', undefined, '⭐ 夜市人氣'), this.popValueEl);
@@ -122,9 +128,13 @@ export class HUD {
     this.timerTrackEl.style.display = 'none';
     nightPill.append(nightRow, this.timerTrackEl);
 
-    statsGroup.append(coinsPill, popPill, nightPill);
+    statsGroup.append(coinsPill, tokensPill, popPill, nightPill);
 
     const actionsGroup = createEl('div', 'hud-actions-group');
+
+    const gachaBtn = createBtn('hud-btn hud-btn-gacha', '🎁 扭蛋機', () => {
+      this.callbacks.onOpenGacha?.();
+    });
 
     const decoBtn = createBtn('hud-btn hud-btn-accent', '🏮 街道裝飾', () => {
       if (this.callbacks.onOpenDecoDrawer) {
@@ -147,7 +157,7 @@ export class HUD {
       this.callbacks.onOpenTutorial?.();
     });
 
-    actionsGroup.append(decoBtn, encycBtn, this.muteBtnEl, tutorialBtn);
+    actionsGroup.append(gachaBtn, decoBtn, encycBtn, this.muteBtnEl, tutorialBtn);
     this.topBarEl.append(statsGroup, actionsGroup);
 
     // Build bottom bar DOM once
@@ -226,6 +236,7 @@ export class HUD {
 
   private renderTopBar(snapshot: EconomySnapshot): void {
     this.coinsValueEl.textContent = `$${snapshot.coins}`;
+    this.tokensValueEl.textContent = `${snapshot.gachaTokens}`;
     this.popValueEl.textContent = snapshot.popularity.toFixed(1);
     this.nightLabelEl.textContent = `🌙 第 ${snapshot.day} 夜`;
 
@@ -352,6 +363,26 @@ export class HUD {
   ): void {
     const def = getStallById(placed.stallId);
     const isPrep = snapshot.phase === 'prep';
+
+    // Interactive Mini-Game Section (Available in prep and open phases!)
+    const miniGameSection = createEl('div', 'manage-section manage-minigame-section');
+    miniGameSection.append(
+      createEl(
+        'h3',
+        'manage-section-title',
+        `🎮 親自顧攤玩「${def.name}」小遊戲（賺金幣 ＋ 🪙 扭蛋代幣！）`,
+      ),
+    );
+    const playMiniGameBtn = createBtn(
+      'btn-primary-cta btn-minigame-launch',
+      `🎮 進入 ${def.icon} ${def.name} 小遊戲！`,
+      () => {
+        this.closeDrawer();
+        this.actions.onPlayMiniGame?.(placed.slotIndex);
+      },
+    );
+    miniGameSection.append(playMiniGameBtn);
+    body.append(miniGameSection);
 
     // Level & Upgrade Section
     const upgradeSection = createEl('div', 'manage-section');

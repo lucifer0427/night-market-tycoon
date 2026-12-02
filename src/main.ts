@@ -5,6 +5,7 @@ import { SaveManager } from './game/SaveManager';
 import { SoundFX } from './game/SoundFX';
 import { WorldScene } from './game/WorldScene';
 import { HUD } from './ui/HUD';
+import { MiniGameOverlay } from './ui/MiniGames';
 import { Modals } from './ui/Modals';
 
 function getRequiredElement(id: string): HTMLElement {
@@ -36,10 +37,12 @@ const hud = new HUD(hudRoot, actions, {
   onOpenEncyclopedia: () => engine.openEncyclopedia(),
   onOpenTutorial: () => engine.openTutorial(),
   onOpenDecoDrawer: () => engine.openDecoDrawer(),
+  onOpenGacha: () => engine.openGacha(),
 });
 const modals = new Modals(modalRoot, actions);
+const miniGames = new MiniGameOverlay(modalRoot, soundFX);
 
-engine.attachUI(hud, modals);
+engine.attachUI(hud, modals, miniGames);
 
 const unlockAudio = (): void => {
   soundFX.unlock();

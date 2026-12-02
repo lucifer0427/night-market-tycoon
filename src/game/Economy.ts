@@ -1,4 +1,11 @@
 import {
+  GACHA_CATALOG,
+  GACHA_PULL_COST,
+  STARTING_GACHA_TOKENS,
+  findGachaById,
+  type GachaItemDef,
+} from '../data/gacha';
+import {
   CLEANING_FEE_PER_STALL,
   DEFAULT_TIP_AMOUNT,
   MAX_POPULARITY,
@@ -35,11 +42,13 @@ export class Economy {
   private day: number = 1;
   private phase: GamePhase = 'prep';
   private coins: number = STARTING_COINS;
+  private gachaTokens: number = STARTING_GACHA_TOKENS;
   private popularity: number = STARTING_POPULARITY;
   private timeRemainingSec: number = NIGHT_DURATION_SECONDS;
   private stalls: PlacedStall[] = [];
   private decorations: DecorationId[] = [];
   private unlockedEncyclopedia: StallId[] = [];
+  private collectedGachaIds: string[] = [];
   private currentLedger: DailyLedger = this.createEmptyLedger(1);
   private soundMuted: boolean = false;
   private tutorialCompleted: boolean = false;
@@ -283,16 +292,63 @@ export class Economy {
     this.tutorialCompleted = done;
   }
 
+  public awardMiniGameReward(coinsEarned: number, tokensEarned: number): void {
+    const safeCoins = Math.max(0, Math.round(coinsEarned));
+    const safeTokens = Math.max(0, Math.round(tokensEarned));
+    this.coins += safeCoins;
+    this.gachaTokens += safeTokens;
+    if (this.phase === 'open' && safeCoins > 0) {
+      this.currentLedger.bonusTips += safeCoins;
+      this.updateCurrentNetProfit();
+    }
+  }
+
+  public pullGacha(
+    rng: () => number = Math.random,
+  ): ActionResult<{ item: GachaItemDef; isNew: boolean }> {
+    if (this.gachaTokens < GACHA_PULL_COST) {
+      return { ok: false, reason: 'INSUFFICIENT_TOKENS' };
+    }
+    this.gachaTokens -= GACHA_PULL_COST;
+
+    // Weight unowned items slightly higher so kids can complete their collection happily
+    const weights = GACHA_CATALOG.map((item) => {
+      const baseWeight =
+        item.rarity === 'common' ? 5 : item.rarity === 'rare' ? 3 : 1.5;
+      const owned = this.collectedGachaIds.includes(item.id);
+      return owned ? baseWeight * 0.65 : baseWeight * 1.4;
+    });
+    const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+    let roll = Math.max(0, Math.min(0.999999, rng())) * totalWeight;
+    let chosen = GACHA_CATALOG[0];
+    for (let i = 0; i < GACHA_CATALOG.length; i += 1) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        chosen = GACHA_CATALOG[i];
+        break;
+      }
+    }
+
+    const isNew = !this.collectedGachaIds.includes(chosen.id);
+    if (isNew) {
+      this.collectedGachaIds.push(chosen.id);
+    }
+
+    return { ok: true, data: { item: chosen, isNew } };
+  }
+
   public getSnapshot(): EconomySnapshot {
     return {
       day: this.day,
       phase: this.phase,
       coins: this.coins,
+      gachaTokens: this.gachaTokens,
       popularity: this.popularity,
       timeRemainingSec: this.timeRemainingSec,
       stalls: this.stalls.map((s) => ({ ...s })),
       decorations: [...this.decorations],
       unlockedEncyclopedia: [...this.unlockedEncyclopedia],
+      collectedGachaIds: [...this.collectedGachaIds],
       currentLedger: {
         ...this.currentLedger,
         salesByStall: { ...this.currentLedger.salesByStall },
@@ -306,10 +362,19 @@ export class Economy {
     this.day = saveData.day;
     this.phase = 'prep';
     this.coins = saveData.coins;
+    this.gachaTokens =
+      typeof saveData.gachaTokens === 'number' &&
+      Number.isFinite(saveData.gachaTokens) &&
+      saveData.gachaTokens >= 0
+        ? Math.floor(saveData.gachaTokens)
+        : STARTING_GACHA_TOKENS;
     this.timeRemainingSec = NIGHT_DURATION_SECONDS;
     this.stalls = saveData.stalls.map((s) => ({ ...s }));
     this.decorations = [...saveData.decorations];
     this.unlockedEncyclopedia = [...saveData.unlockedEncyclopedia];
+    this.collectedGachaIds = Array.isArray(saveData.collectedGachaIds)
+      ? saveData.collectedGachaIds.filter((id) => Boolean(findGachaById(id)))
+      : [];
     this.currentLedger = this.createEmptyLedger(saveData.day);
     this.soundMuted = saveData.soundMuted;
     this.tutorialCompleted = saveData.tutorialCompleted;
@@ -322,10 +387,12 @@ export class Economy {
       savedAt: Date.now(),
       day: this.day,
       coins: this.coins,
+      gachaTokens: this.gachaTokens,
       popularity: this.popularity,
       stalls: this.stalls.map((s) => ({ ...s })),
       decorations: [...this.decorations],
       unlockedEncyclopedia: [...this.unlockedEncyclopedia],
+      collectedGachaIds: [...this.collectedGachaIds],
       soundMuted: this.soundMuted,
       tutorialCompleted: this.tutorialCompleted,
     };
@@ -335,11 +402,13 @@ export class Economy {
     this.day = 1;
     this.phase = 'prep';
     this.coins = STARTING_COINS;
+    this.gachaTokens = STARTING_GACHA_TOKENS;
     this.popularity = STARTING_POPULARITY;
     this.timeRemainingSec = NIGHT_DURATION_SECONDS;
     this.stalls = [];
     this.decorations = [];
     this.unlockedEncyclopedia = [];
+    this.collectedGachaIds = [];
     this.currentLedger = this.createEmptyLedger(1);
     this.soundMuted = false;
     this.tutorialCompleted = false;
