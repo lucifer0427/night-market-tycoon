@@ -842,9 +842,11 @@ dialog::backdrop {
   background: rgba(15, 23, 42, 0.72);
   overflow: hidden;
   overscroll-behavior: contain;
+  pointer-events: auto;
 }
 
 .minigame-dialog {
+  pointer-events: auto;
   width: min(94vw, 520px);
   max-height: 92dvh;
   margin: auto;
