@@ -1,0 +1,536 @@
+import {
+  NIGHT_DURATION_SECONDS,
+  getEffectivePrepTime,
+  getTrafficMultiplier,
+} from '../data/stalls';
+import type {
+  DailyLedger,
+  DecorationId,
+  EconomySnapshot,
+  GamePhase,
+  ISoundFX,
+  PlacedStall,
+  PricingStrategy,
+  StallId,
+  UIActions,
+  WorldSceneCallbacks,
+} from '../types/game';
+import type { Economy } from './Economy';
+import type { SaveManager } from './SaveManager';
+
+export interface IWorldScene {
+  setCallbacks(callbacks: WorldSceneCallbacks): void;
+  setPhase(phase: GamePhase): void;
+  syncStalls(stalls: readonly PlacedStall[]): void;
+  syncDecorations(decorations: readonly DecorationId[]): void;
+  setSelectedSlot(slotIndex: number | null): void;
+  showTipIcon(slotIndex: number): void;
+  hideTipIcon(slotIndex: number): void;
+  spawnCustomer(targetSlotIndex: number | null): string;
+  moveCustomerToQueue(customerId: string, slotIndex: number): void;
+  triggerCustomerHappy(customerId: string, text: string): void;
+  despawnCustomer(customerId: string): void;
+  update(dt: number, shouldRender?: boolean): void;
+  dispose(): void;
+}
+
+export interface IHUD {
+  render(snapshot: EconomySnapshot): void;
+  openSlotDrawer(slotIndex: number, snapshot: EconomySnapshot): void;
+  openDecoDrawer(snapshot: EconomySnapshot): void;
+  closeDrawer(): void;
+  showToast(message: string): void;
+}
+
+export interface IModals {
+  showSummary(ledger: DailyLedger, popularity: number): void;
+  showEncyclopedia(
+    unlockedIds: readonly StallId[],
+    ownedDecos: readonly DecorationId[],
+  ): void;
+  showTutorial(): void;
+}
+
+export interface GameEngineDeps {
+  economy: Economy;
+  saveManager: SaveManager;
+  world: IWorldScene;
+  soundFX: ISoundFX;
+  hud?: IHUD;
+  modals?: IModals;
+}
+
+interface ActiveCustomer {
+  id: string;
+  slotIndex: number;
+  state: 'walking' | 'queuing' | 'happy';
+  timer: number;
+}
+
+const MAX_TICK_DT = 0.1;
+const CUSTOMER_WALK_BASE_SEC = 2.6;
+const CUSTOMER_WALK_JITTER_SEC = 0.8;
+const CUSTOMER_HAPPY_SEC = 1.1;
+const TIP_LIFETIME_SEC = 6.5;
+const TIP_SPAWN_INTERVAL_SEC = 7.5;
+const TIP_INITIAL_DELAY_SEC = 4.0;
+const HUD_TIMER_SYNC_INTERVAL_SEC = 0.15;
+
+export class GameEngine {
+  private readonly economy: Economy;
+  private readonly saveManager: SaveManager;
+  private readonly world: IWorldScene;
+  private readonly soundFX: ISoundFX;
+  private hud?: IHUD;
+  private modals?: IModals;
+
+  private readonly activeCustomers = new Map<string, ActiveCustomer>();
+  private readonly activeTips = new Map<number, number>(); // slotIndex -> remainingSec
+
+  private spawnTimer = 0;
+  private tipSpawnTimer = TIP_INITIAL_DELAY_SEC;
+  private hudSyncTimer = 0;
+  private lastRenderedWholeSec = NIGHT_DURATION_SECONDS;
+
+  constructor(deps: GameEngineDeps) {
+    this.economy = deps.economy;
+    this.saveManager = deps.saveManager;
+    this.world = deps.world;
+    this.soundFX = deps.soundFX;
+    this.hud = deps.hud;
+    this.modals = deps.modals;
+
+    const snap = this.economy.getSnapshot();
+    this.soundFX.setMuted(snap.soundMuted);
+    this.world.setPhase(snap.phase);
+    this.world.syncStalls(snap.stalls);
+    this.world.syncDecorations(snap.decorations);
+    this.world.setCallbacks({
+      onSlotSelected: (slotIndex) => this.handleSlotSelected(slotIndex),
+      onTipClicked: (slotIndex) => this.handleTipClicked(slotIndex),
+    });
+
+    if (this.hud) {
+      this.hud.render(snap);
+    }
+  }
+
+  public attachUI(hud: IHUD, modals: IModals): void {
+    this.hud = hud;
+    this.modals = modals;
+    this.hud.render(this.economy.getSnapshot());
+  }
+
+  public getUIActions(): UIActions {
+    return {
+      onStartNight: () => this.startNight(),
+      onBuildStall: (slotIndex, stallId) => this.buildStall(slotIndex, stallId),
+      onUpgradeStall: (slotIndex) => this.upgradeStall(slotIndex),
+      onSetPricing: (slotIndex, strategy) => this.setPricing(slotIndex, strategy),
+      onBuyDecoration: (decoId) => this.buyDecoration(decoId),
+      onNextDay: () => this.nextDay(),
+      onToggleMute: () => this.toggleMute(),
+      onResetSave: () => this.resetSave(),
+      onCompleteTutorial: () => this.completeTutorial(),
+    };
+  }
+
+  public getSnapshot(): EconomySnapshot {
+    return this.economy.getSnapshot();
+  }
+
+  public openEncyclopedia(): void {
+    this.soundFX.playClick();
+    const snap = this.economy.getSnapshot();
+    this.modals?.showEncyclopedia(snap.unlockedEncyclopedia, snap.decorations);
+  }
+
+  public openTutorial(): void {
+    this.soundFX.playClick();
+    this.modals?.showTutorial();
+  }
+
+  public openDecoDrawer(): void {
+    this.soundFX.playClick();
+    this.world.setSelectedSlot(null);
+    this.hud?.openDecoDrawer(this.economy.getSnapshot());
+  }
+
+  public tick(dt: number, shouldRender = true): void {
+    const clampedDt = Number.isFinite(dt)
+      ? Math.min(Math.max(dt, 0), MAX_TICK_DT)
+      : 0;
+
+    const snap = this.economy.getSnapshot();
+    if (snap.phase === 'open') {
+      const nextRemaining = Math.max(0, snap.timeRemainingSec - clampedDt);
+      this.economy.setTimeRemaining(nextRemaining);
+
+      if (nextRemaining <= 0) {
+        this.settleNight();
+        if (shouldRender) {
+          this.world.update(clampedDt);
+        } else {
+          this.world.update(clampedDt, false);
+        }
+        return;
+      }
+
+      this.updateCustomers(clampedDt, snap);
+      this.updateCustomerSpawning(clampedDt, snap);
+      this.updateTips(clampedDt, snap);
+
+      this.hudSyncTimer += clampedDt;
+      const wholeSec = Math.ceil(nextRemaining);
+      if (
+        this.hudSyncTimer >= HUD_TIMER_SYNC_INTERVAL_SEC ||
+        wholeSec !== this.lastRenderedWholeSec
+      ) {
+        this.hudSyncTimer = 0;
+        this.lastRenderedWholeSec = wholeSec;
+        this.hud?.render(this.economy.getSnapshot());
+      }
+    }
+
+    if (shouldRender) {
+      this.world.update(clampedDt);
+    } else {
+      this.world.update(clampedDt, false);
+    }
+  }
+
+  public startNight(): void {
+    const snap = this.economy.getSnapshot();
+    if (snap.phase !== 'prep') {
+      return;
+    }
+
+    if (snap.stalls.length === 0) {
+      if (this.economy.rescueIfSoftLocked()) {
+        this.saveManager.save(this.economy.toSaveData());
+        this.hud?.render(this.economy.getSnapshot());
+        this.hud?.showToast('市政府補助夜市創業金 $100！');
+        return;
+      }
+      this.hud?.showToast('請先蓋至少一個攤位喔！');
+      return;
+    }
+
+    const res = this.economy.startNight();
+    if (!res.ok) {
+      return;
+    }
+
+    this.clearActiveSimulationEntities();
+    this.spawnTimer = 0.35;
+    this.tipSpawnTimer = TIP_INITIAL_DELAY_SEC;
+    this.hudSyncTimer = 0;
+    this.lastRenderedWholeSec = NIGHT_DURATION_SECONDS;
+
+    this.hud?.closeDrawer();
+    this.world.setSelectedSlot(null);
+    this.world.setPhase('open');
+    this.soundFX.playClick();
+    this.hud?.render(this.economy.getSnapshot());
+  }
+
+  public settleNight(): void {
+    const snapBefore = this.economy.getSnapshot();
+    if (snapBefore.phase !== 'open') {
+      return;
+    }
+
+    this.clearActiveSimulationEntities();
+
+    const res = this.economy.settleNight();
+    if (!res.ok) {
+      return;
+    }
+
+    this.world.setPhase('summary');
+    const snap = this.economy.getSnapshot();
+    this.saveManager.save(this.economy.toSaveData());
+    this.soundFX.playSettlement();
+    this.hud?.closeDrawer();
+    this.hud?.render(snap);
+    this.modals?.showSummary(res.data, snap.popularity);
+  }
+
+  public nextDay(): void {
+    const res = this.economy.nextDay();
+    if (!res.ok) {
+      return;
+    }
+
+    const snap = this.economy.getSnapshot();
+    this.world.setPhase('prep');
+    this.saveManager.save(this.economy.toSaveData());
+    this.soundFX.playClick();
+    this.hud?.render(snap);
+
+    if (res.data.rescued) {
+      this.hud?.showToast('🎁 夜市協會補助了 $100 創業金，繼續加油吧！');
+    }
+  }
+
+  private handleSlotSelected(slotIndex: number): void {
+    this.soundFX.playClick();
+    this.world.setSelectedSlot(slotIndex);
+    this.hud?.openSlotDrawer(slotIndex, this.economy.getSnapshot());
+  }
+
+  private handleTipClicked(slotIndex: number): void {
+    const snap = this.economy.getSnapshot();
+    if (snap.phase !== 'open') {
+      return;
+    }
+    if (!this.activeTips.has(slotIndex)) {
+      return;
+    }
+
+    this.activeTips.delete(slotIndex);
+    this.world.hideTipIcon(slotIndex);
+
+    const res = this.economy.recordTip(slotIndex);
+    if (!res.ok) {
+      return;
+    }
+
+    this.soundFX.playTip();
+
+    for (const customer of this.activeCustomers.values()) {
+      if (customer.slotIndex === slotIndex && customer.state === 'queuing') {
+        customer.timer = Math.max(0.05, customer.timer * 0.4);
+      }
+    }
+
+    this.hud?.showToast(`✨ 熱情招呼！獲得小費 +$${res.data.tipAmount}！`);
+    this.hud?.render(this.economy.getSnapshot());
+  }
+
+  private buildStall(slotIndex: number, stallId: StallId): void {
+    const res = this.economy.buildStall(slotIndex, stallId);
+    if (res.ok) {
+      const snap = this.economy.getSnapshot();
+      this.soundFX.playBuild();
+      this.world.syncStalls(snap.stalls);
+      this.saveManager.save(this.economy.toSaveData());
+      this.hud?.render(snap);
+    } else if (res.reason === 'INSUFFICIENT_COINS') {
+      this.hud?.showToast('金幣不足喔！');
+    }
+  }
+
+  private upgradeStall(slotIndex: number): void {
+    const res = this.economy.upgradeStall(slotIndex);
+    if (res.ok) {
+      const snap = this.economy.getSnapshot();
+      this.soundFX.playUpgrade();
+      this.world.syncStalls(snap.stalls);
+      this.saveManager.save(this.economy.toSaveData());
+      this.hud?.render(snap);
+    } else if (res.reason === 'INSUFFICIENT_COINS') {
+      this.hud?.showToast('金幣不足喔！');
+    }
+  }
+
+  private setPricing(slotIndex: number, strategy: PricingStrategy): void {
+    const res = this.economy.setPricingStrategy(slotIndex, strategy);
+    if (res.ok) {
+      const snap = this.economy.getSnapshot();
+      this.soundFX.playClick();
+      this.world.syncStalls(snap.stalls);
+      this.saveManager.save(this.economy.toSaveData());
+      this.hud?.render(snap);
+    }
+  }
+
+  private buyDecoration(decoId: DecorationId): void {
+    const res = this.economy.buyDecoration(decoId);
+    if (res.ok) {
+      const snap = this.economy.getSnapshot();
+      this.soundFX.playBuild();
+      this.world.syncDecorations(snap.decorations);
+      this.saveManager.save(this.economy.toSaveData());
+      this.hud?.render(snap);
+    } else if (res.reason === 'INSUFFICIENT_COINS') {
+      this.hud?.showToast('金幣不足喔！');
+    }
+  }
+
+  private toggleMute(): void {
+    const nextMuted = !this.economy.getSnapshot().soundMuted;
+    this.economy.setSoundMuted(nextMuted);
+    this.soundFX.setMuted(nextMuted);
+    if (!nextMuted) {
+      this.soundFX.playClick();
+    }
+    this.saveManager.save(this.economy.toSaveData());
+    this.hud?.render(this.economy.getSnapshot());
+  }
+
+  private completeTutorial(): void {
+    this.economy.setTutorialCompleted(true);
+    this.soundFX.playClick();
+    this.saveManager.save(this.economy.toSaveData());
+    this.hud?.render(this.economy.getSnapshot());
+  }
+
+  private resetSave(): void {
+    this.clearActiveSimulationEntities();
+    const fresh = this.saveManager.reset();
+    this.economy.loadFromSave(fresh);
+
+    const snap = this.economy.getSnapshot();
+    this.soundFX.setMuted(snap.soundMuted);
+    this.world.setPhase(snap.phase);
+    this.world.setSelectedSlot(null);
+    this.world.syncStalls(snap.stalls);
+    this.world.syncDecorations(snap.decorations);
+    this.hud?.closeDrawer();
+    this.hud?.render(snap);
+    this.hud?.showToast('存檔已重設，歡迎重新開始！');
+  }
+
+  private updateCustomers(dt: number, snap: EconomySnapshot): void {
+    const completedIds: string[] = [];
+
+    for (const customer of this.activeCustomers.values()) {
+      customer.timer -= dt;
+      if (customer.timer > 0) {
+        continue;
+      }
+
+      if (customer.state === 'walking') {
+        const stall = snap.stalls.find((s) => s.slotIndex === customer.slotIndex);
+        if (!stall) {
+          completedIds.push(customer.id);
+          continue;
+        }
+        customer.state = 'queuing';
+        customer.timer = getEffectivePrepTime(stall.stallId, stall.level);
+        this.world.moveCustomerToQueue(customer.id, customer.slotIndex);
+      } else if (customer.state === 'queuing') {
+        const sale = this.economy.recordSale(customer.slotIndex);
+        if (sale.ok) {
+          this.world.triggerCustomerHappy(customer.id, `+$${sale.data.unitPrice}`);
+          this.soundFX.playCoin();
+          this.hud?.render(this.economy.getSnapshot());
+        }
+        customer.state = 'happy';
+        customer.timer = CUSTOMER_HAPPY_SEC;
+      } else {
+        completedIds.push(customer.id);
+      }
+    }
+
+    for (const id of completedIds) {
+      this.world.despawnCustomer(id);
+      this.activeCustomers.delete(id);
+    }
+  }
+
+  private updateCustomerSpawning(dt: number, snap: EconomySnapshot): void {
+    if (snap.stalls.length === 0) {
+      return;
+    }
+
+    const maxConcurrent = Math.min(
+      18,
+      4 + snap.stalls.length * 2 + snap.decorations.length,
+    );
+
+    this.spawnTimer -= dt;
+    if (this.spawnTimer > 0) {
+      return;
+    }
+
+    const spawnInterval = Math.max(
+      0.65,
+      Math.min(
+        2.5,
+        2.6 /
+          (0.8 +
+            snap.popularity * 0.35 +
+            snap.stalls.length * 0.15 +
+            snap.decorations.length * 0.15),
+      ),
+    );
+    this.spawnTimer = spawnInterval;
+
+    if (this.activeCustomers.size >= maxConcurrent) {
+      return;
+    }
+
+    const targetStall = this.pickWeightedStall(snap.stalls);
+    const customerId = this.world.spawnCustomer(targetStall.slotIndex);
+    this.activeCustomers.set(customerId, {
+      id: customerId,
+      slotIndex: targetStall.slotIndex,
+      state: 'walking',
+      timer: CUSTOMER_WALK_BASE_SEC + Math.random() * CUSTOMER_WALK_JITTER_SEC,
+    });
+  }
+
+  private updateTips(dt: number, snap: EconomySnapshot): void {
+    const expiredSlots: number[] = [];
+    for (const [slotIndex, remaining] of this.activeTips.entries()) {
+      const next = remaining - dt;
+      if (next <= 0) {
+        expiredSlots.push(slotIndex);
+      } else {
+        this.activeTips.set(slotIndex, next);
+      }
+    }
+    for (const slotIndex of expiredSlots) {
+      this.activeTips.delete(slotIndex);
+      this.world.hideTipIcon(slotIndex);
+    }
+
+    if (snap.stalls.length === 0) {
+      return;
+    }
+
+    this.tipSpawnTimer -= dt;
+    if (this.tipSpawnTimer > 0) {
+      return;
+    }
+    this.tipSpawnTimer = TIP_SPAWN_INTERVAL_SEC;
+
+    const eligible = snap.stalls.filter((s) => !this.activeTips.has(s.slotIndex));
+    if (eligible.length === 0) {
+      return;
+    }
+
+    const chosen = eligible[Math.floor(Math.random() * eligible.length)];
+    this.activeTips.set(chosen.slotIndex, TIP_LIFETIME_SEC);
+    this.world.showTipIcon(chosen.slotIndex);
+  }
+
+  private pickWeightedStall(stalls: readonly PlacedStall[]): PlacedStall {
+    let totalWeight = 0;
+    for (const stall of stalls) {
+      totalWeight += getTrafficMultiplier(stall.pricingStrategy);
+    }
+    let roll = Math.random() * totalWeight;
+    for (const stall of stalls) {
+      roll -= getTrafficMultiplier(stall.pricingStrategy);
+      if (roll <= 0) {
+        return stall;
+      }
+    }
+    return stalls[stalls.length - 1];
+  }
+
+  private clearActiveSimulationEntities(): void {
+    for (const id of this.activeCustomers.keys()) {
+      this.world.despawnCustomer(id);
+    }
+    this.activeCustomers.clear();
+
+    for (const slotIndex of this.activeTips.keys()) {
+      this.world.hideTipIcon(slotIndex);
+    }
+    this.activeTips.clear();
+  }
+}
