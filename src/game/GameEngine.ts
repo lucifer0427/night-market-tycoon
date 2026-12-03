@@ -122,7 +122,7 @@ export class GameEngine {
   private hudSyncTimer = 0;
   private lastRenderedWholeSec = NIGHT_DURATION_SECONDS;
   private isMiniGameOpen = false;
-  private lightingMode: LightingMode = 'auto';
+  private lightingMode: LightingMode = 'night';
   private isFollowingCustomer = false;
   private logSeq = 0;
 
@@ -184,7 +184,7 @@ export class GameEngine {
   }
 
   public toggleLighting(): void {
-    const order: readonly LightingMode[] = ['auto', 'dusk', 'night'];
+    const order: readonly LightingMode[] = ['night', 'dusk', 'auto'];
     const next = order[(order.indexOf(this.lightingMode) + 1) % order.length];
     this.lightingMode = next;
     this.world.setLightingMode?.(next);

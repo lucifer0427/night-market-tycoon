@@ -52,10 +52,6 @@ window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true 
 window.addEventListener('click', unlockAudio, { once: true, passive: true });
 window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
 
-if (!engine.getSnapshot().tutorialCompleted) {
-  modals.showTutorial();
-}
-
 let lastTimestamp = performance.now();
 const frameLoop = (now: number): void => {
   let remaining = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 1.0);

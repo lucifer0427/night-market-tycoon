@@ -1,22 +1,22 @@
 :root {
-  --nm-bg-indigo: #0f172a;
-  --nm-bg-indigo-soft: #1e1b4b;
-  --nm-panel-dark: rgba(15, 23, 42, 0.88);
-  --nm-cream: #fffbeb;
-  --nm-cream-card: #fff7ed;
-  --nm-cream-border: #fde68a;
+  --nm-bg-indigo: #060a14;
+  --nm-bg-indigo-soft: #1e293b;
+  --nm-panel-dark: rgba(10, 15, 30, 0.86);
+  --nm-cream: rgba(10, 15, 30, 0.92);
+  --nm-cream-card: rgba(20, 29, 51, 0.85);
+  --nm-cream-border: rgba(251, 191, 36, 0.28);
   --nm-amber: #f59e0b;
   --nm-amber-bright: #fbbf24;
-  --nm-amber-dark: #b45309;
-  --nm-red: #dc2626;
-  --nm-red-bright: #ef4444;
-  --nm-red-soft: #fee2e2;
-  --nm-green: #16a34a;
-  --nm-green-soft: #dcfce7;
-  --nm-ink: #1e1b4b;
-  --nm-ink-muted: #57534e;
+  --nm-amber-dark: #fbbf24;
+  --nm-red: #ef4444;
+  --nm-red-bright: #f87171;
+  --nm-red-soft: rgba(239, 68, 68, 0.18);
+  --nm-green: #22c55e;
+  --nm-green-soft: rgba(34, 197, 94, 0.18);
+  --nm-ink: #f1f5f9;
+  --nm-ink-muted: #94a3b8;
   --nm-white: #ffffff;
-  --nm-shadow: 0 10px 28px rgba(15, 23, 42, 0.38);
+  --nm-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
   --nm-radius-lg: 20px;
   --nm-radius-md: 14px;
   --nm-radius-pill: 999px;
@@ -750,11 +750,11 @@ button:disabled {
   padding: 10px 24px;
   border-radius: var(--nm-radius-pill);
   background: linear-gradient(180deg, var(--nm-amber-bright), var(--nm-amber));
-  border: 2px solid var(--nm-cream);
-  color: var(--nm-ink);
-  font-size: 1.08rem;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #0f172a;
+  font-size: 1.05rem;
   font-weight: 900;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45);
 }
 
 .btn-primary-cta:hover:not(:disabled) {
@@ -766,7 +766,9 @@ button:disabled {
   position: fixed;
   inset: 0;
   z-index: 25;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(6, 10, 20, 0.62);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -780,10 +782,12 @@ button:disabled {
   display: flex;
   flex-direction: column;
   background: var(--nm-cream);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   color: var(--nm-ink);
-  border: 3px solid var(--nm-amber);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-bottom: none;
-  border-radius: 24px 24px 0 0;
+  border-radius: 20px 20px 0 0;
   box-shadow: var(--nm-shadow);
   padding: 16px 16px max(16px, env(safe-area-inset-bottom));
   overflow: hidden;
