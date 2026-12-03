@@ -47,10 +47,12 @@ engine.attachUI(hud, modals, miniGames);
 
 const unlockAudio = (): void => {
   soundFX.unlock();
+  soundFX.startAmbient();
 };
-window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
-window.addEventListener('click', unlockAudio, { once: true, passive: true });
-window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+window.addEventListener('touchend', unlockAudio, { passive: true });
+window.addEventListener('pointerup', unlockAudio, { passive: true });
+window.addEventListener('click', unlockAudio, { passive: true });
+window.addEventListener('keydown', unlockAudio, { passive: true });
 
 let lastTimestamp = performance.now();
 const frameLoop = (now: number): void => {
