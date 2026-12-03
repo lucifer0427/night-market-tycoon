@@ -117,7 +117,7 @@ button:disabled {
 
 .hud-top-bar {
   position: relative;
-  z-index: 28;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -765,10 +765,10 @@ button:disabled {
 .hud-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 25;
-  background: rgba(6, 10, 20, 0.62);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  z-index: 40;
+  background: rgba(6, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -778,7 +778,7 @@ button:disabled {
 
 .hud-drawer {
   width: min(100%, 720px);
-  max-height: 74dvh;
+  max-height: 78dvh;
   display: flex;
   flex-direction: column;
   background: var(--nm-cream);
@@ -799,14 +799,14 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 12px;
-  border-bottom: 2px dashed var(--nm-cream-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .drawer-title {
   margin: 0;
-  font-size: 1.18rem;
+  font-size: 1.15rem;
   font-weight: 900;
-  color: var(--nm-ink);
+  color: #f8fafc;
 }
 
 .btn-close-circle {
@@ -814,7 +814,8 @@ button:disabled {
   height: 44px;
   border-radius: 50%;
   background: var(--nm-red-soft);
-  color: var(--nm-red);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
   font-size: 1.15rem;
   font-weight: 900;
   display: inline-flex;
@@ -832,12 +833,12 @@ button:disabled {
 }
 
 .drawer-notice {
-  background: #fef3c7;
-  border: 2px solid var(--nm-amber);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-md);
   padding: 10px 14px;
   font-weight: 700;
-  color: var(--nm-amber-dark);
+  color: #fde68a;
   font-size: 0.92rem;
 }
 
@@ -848,8 +849,8 @@ button:disabled {
 }
 
 .catalog-card {
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 12px;
   display: flex;
@@ -879,6 +880,7 @@ button:disabled {
 .catalog-name {
   font-size: 1.05rem;
   font-weight: 900;
+  color: #f8fafc;
 }
 
 .catalog-badge {
@@ -886,13 +888,13 @@ button:disabled {
   font-weight: 800;
   padding: 2px 8px;
   border-radius: var(--nm-radius-pill);
-  background: #fef3c7;
-  color: var(--nm-amber-dark);
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
 }
 
 .catalog-profit {
   font-size: 0.88rem;
-  color: var(--nm-ink-muted);
+  color: #cbd5e1;
   font-weight: 700;
   line-height: 1.4;
 }
@@ -902,7 +904,7 @@ button:disabled {
   min-height: 44px;
   border-radius: var(--nm-radius-md);
   background: linear-gradient(180deg, var(--nm-amber-bright), var(--nm-amber));
-  color: var(--nm-ink);
+  color: #0f172a;
   font-weight: 900;
   font-size: 0.95rem;
   padding: 8px 12px;
@@ -910,18 +912,20 @@ button:disabled {
 
 .btn-card-action.is-owned {
   background: var(--nm-green-soft);
-  color: var(--nm-green);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
 }
 
 .btn-card-action.is-disabled {
-  background: #e7e5e4;
-  color: #57534e;
+  background: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 /* Built stall manager */
 .manage-section {
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 14px;
   display: flex;
@@ -931,9 +935,10 @@ button:disabled {
 
 .manage-section-title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 900;
-  color: var(--nm-ink);
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.4;
 }
 
 .pricing-pills {
@@ -952,26 +957,27 @@ button:disabled {
   min-height: 64px;
   padding: 8px;
   border-radius: var(--nm-radius-md);
-  background: var(--nm-cream-card);
-  border: 2px solid var(--nm-cream-border);
-  color: var(--nm-ink);
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f1f5f9;
 }
 
 .pricing-pill.is-active {
-  background: #fef3c7;
-  border-color: var(--nm-red);
-  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+  background: rgba(251, 191, 36, 0.2);
+  border-color: #fbbf24;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25);
 }
 
 .pricing-pill-label {
   font-weight: 900;
   font-size: 0.95rem;
+  color: #f8fafc;
 }
 
 .pricing-pill-meta {
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--nm-ink-muted);
+  color: #cbd5e1;
 }
 
 .max-level-badge {
@@ -982,7 +988,8 @@ button:disabled {
   padding: 8px 14px;
   border-radius: var(--nm-radius-md);
   background: var(--nm-green-soft);
-  color: var(--nm-green);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
   font-weight: 900;
 }
 
@@ -990,8 +997,10 @@ button:disabled {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
-  background: rgba(15, 23, 42, 0.72);
+  z-index: 50;
+  background: rgba(6, 10, 20, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1008,8 +1017,10 @@ button:disabled {
   display: flex;
   flex-direction: column;
   background: var(--nm-cream);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   color: var(--nm-ink);
-  border: 4px solid var(--nm-amber);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-lg);
   box-shadow: var(--nm-shadow);
   overflow: hidden;
@@ -1021,13 +1032,13 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  background: linear-gradient(90deg, var(--nm-red), var(--nm-amber-dark));
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.85), rgba(217, 119, 6, 0.85));
   color: var(--nm-white);
 }
 
 .modal-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 900;
 }
 
@@ -1041,7 +1052,7 @@ button:disabled {
 
 .modal-footer {
   padding: 12px 18px;
-  border-top: 2px dashed var(--nm-cream-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -1049,35 +1060,36 @@ button:disabled {
 }
 
 .summary-badge {
-  background: #fef3c7;
-  border: 2px solid var(--nm-amber);
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-md);
   padding: 12px 14px;
   font-size: 1.02rem;
   font-weight: 900;
   text-align: center;
-  color: var(--nm-ink);
+  color: #fde68a;
 }
 
 .summary-equation {
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 14px;
   font-size: 1.02rem;
   font-weight: 800;
   line-height: 1.7;
   text-align: center;
+  color: #f1f5f9;
 }
 
 .summary-net-positive {
-  color: var(--nm-green);
+  color: #4ade80;
   font-size: 1.15rem;
   font-weight: 900;
 }
 
 .summary-net-negative {
-  color: var(--nm-red);
+  color: #f87171;
   font-size: 1.15rem;
   font-weight: 900;
 }
@@ -1086,8 +1098,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 12px 14px;
 }
@@ -1103,13 +1115,14 @@ button:disabled {
   justify-content: space-between;
   font-size: 0.9rem;
   font-weight: 800;
+  color: #f1f5f9;
 }
 
 .summary-bar-track {
   width: 100%;
   height: 14px;
   border-radius: var(--nm-radius-pill);
-  background: #f5f5f4;
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 
@@ -1133,19 +1146,20 @@ button:disabled {
 }
 
 .encyclopedia-item {
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  color: #f1f5f9;
 }
 
 .encyclopedia-item.is-locked {
-  background: #f5f5f4;
-  border-color: #d6d3d1;
-  color: var(--nm-ink-muted);
+  background: rgba(15, 23, 42, 0.6);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
 }
 
 .encyclopedia-head {
@@ -1160,14 +1174,15 @@ button:disabled {
   margin: 0;
   font-size: 0.94rem;
   line-height: 1.6;
+  color: #e2e8f0;
 }
 
 .encyclopedia-trivia {
   margin: 0;
   padding: 8px 12px;
   border-radius: 10px;
-  background: #fef3c7;
-  color: var(--nm-amber-dark);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
   font-size: 0.88rem;
   font-weight: 700;
   line-height: 1.5;
@@ -1184,8 +1199,8 @@ button:disabled {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
+  background: rgba(22, 31, 54, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--nm-radius-md);
   padding: 12px;
 }
@@ -1200,13 +1215,14 @@ button:disabled {
   margin: 0 0 4px;
   font-size: 1rem;
   font-weight: 900;
+  color: #f8fafc;
 }
 
 .tutorial-step-desc {
   margin: 0;
   font-size: 0.9rem;
   line-height: 1.5;
-  color: var(--nm-ink-muted);
+  color: #cbd5e1;
 }
 
 .reset-save-box {
@@ -1214,10 +1230,11 @@ button:disabled {
   padding: 12px;
   border-radius: var(--nm-radius-md);
   background: var(--nm-red-soft);
-  border: 2px solid #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.45);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  color: #fecaca;
 }
 
 .reset-save-actions {
@@ -1239,9 +1256,9 @@ button:disabled {
   min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--nm-radius-pill);
-  background: var(--nm-white);
-  border: 2px solid var(--nm-cream-border);
-  color: var(--nm-ink);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f1f5f9;
   font-weight: 800;
 }
 
@@ -1277,8 +1294,8 @@ button:disabled {
 }
 
 .manage-minigame-section {
-  background: linear-gradient(135deg, #fef3c7, #ffedd5);
-  border: 2px solid #f59e0b;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-md);
   padding: 12px;
 }
@@ -1293,7 +1310,8 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(6, 10, 20, 0.78);
+  backdrop-filter: blur(8px);
   overflow: hidden;
   overscroll-behavior: contain;
   pointer-events: auto;
@@ -1305,11 +1323,12 @@ dialog::backdrop {
   max-height: 92dvh;
   margin: auto;
   padding: 0;
-  border: 3px solid #f59e0b;
-  border-radius: 24px;
-  background: #fffbeb;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 20px;
+  background: var(--nm-cream);
+  backdrop-filter: blur(20px);
   color: var(--nm-ink);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
   overflow: hidden;
 }
 
@@ -1324,7 +1343,7 @@ dialog::backdrop {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  background: linear-gradient(135deg, #fb923c, #ef4444);
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.88), rgba(217, 119, 6, 0.88));
   color: #ffffff;
 }
 
@@ -1346,8 +1365,9 @@ dialog::backdrop {
 .minigame-status {
   font-size: 0.98rem;
   font-weight: 900;
-  color: #9a3412;
-  background: #ffedd5;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.4);
   padding: 6px 14px;
   border-radius: var(--nm-radius-pill);
   text-align: center;
@@ -1368,7 +1388,7 @@ dialog::backdrop {
 .minigame-feedback {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--nm-ink-muted);
+  color: #cbd5e1;
   text-align: center;
   min-height: 1.4em;
 }
@@ -1387,9 +1407,10 @@ dialog::backdrop {
 }
 
 .minigame-ing-btn.is-done {
-  opacity: 0.5;
-  background: #dcfce7;
+  opacity: 0.55;
+  background: var(--nm-green-soft);
   border-color: #22c55e;
+  color: #4ade80;
 }
 
 .timing-meter-wrap {
@@ -1403,8 +1424,8 @@ dialog::backdrop {
   width: 100%;
   height: 28px;
   border-radius: var(--nm-radius-pill);
-  background: #e7e5e4;
-  border: 2px solid #a8a29e;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   overflow: hidden;
 }
 
@@ -1441,7 +1462,7 @@ dialog::backdrop {
   max-width: 440px;
   height: auto;
   border-radius: 16px;
-  border: 3px solid #f59e0b;
+  border: 2px solid #f59e0b;
   touch-action: none;
   user-select: none;
   cursor: crosshair;
@@ -1459,28 +1480,29 @@ dialog::backdrop {
 .minigame-result-rank {
   font-size: 1.45rem;
   font-weight: 900;
-  color: #b45309;
+  color: #fbbf24;
 }
 
 .minigame-result-score {
   font-size: 1.05rem;
   font-weight: 800;
+  color: #f8fafc;
 }
 
 .minigame-result-rewards {
-  background: #fef3c7;
-  border: 2px solid #f59e0b;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-md);
   padding: 12px 18px;
   font-size: 1rem;
   font-weight: 900;
-  color: #78350f;
+  color: #fde68a;
 }
 
 /* Gacha Machine & Collection */
 .gacha-machine-box {
-  background: linear-gradient(135deg, #fef3c7, #fde68a);
-  border: 2px solid #f59e0b;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
   border-radius: var(--nm-radius-md);
   padding: 14px;
   display: flex;
@@ -1493,15 +1515,15 @@ dialog::backdrop {
 .gacha-token-status {
   font-size: 0.94rem;
   font-weight: 800;
-  color: #78350f;
+  color: #fde68a;
   text-align: center;
 }
 
 .gacha-capsule-stage {
   width: 100%;
   min-height: 74px;
-  background: #ffffff;
-  border: 2px dashed #f59e0b;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px dashed rgba(251, 191, 36, 0.55);
   border-radius: var(--nm-radius-md);
   padding: 10px 14px;
   display: flex;
@@ -1511,6 +1533,7 @@ dialog::backdrop {
   text-align: center;
   gap: 4px;
   font-weight: 700;
+  color: #e2e8f0;
 }
 
 .gacha-reveal-icon {
@@ -1521,12 +1544,12 @@ dialog::backdrop {
 .gacha-reveal-title {
   font-size: 1.04rem;
   font-weight: 900;
-  color: #b45309;
+  color: #fbbf24;
 }
 
 .gacha-reveal-desc {
   font-size: 0.86rem;
-  color: var(--nm-ink-muted);
+  color: #cbd5e1;
 }
 
 .gacha-grid {
@@ -1544,24 +1567,25 @@ dialog::backdrop {
   align-items: center;
   text-align: center;
   gap: 4px;
-  border: 2px solid var(--nm-cream-border);
-  background: var(--nm-white);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(22, 31, 54, 0.85);
+  color: #f1f5f9;
 }
 
 .gacha-card.is-locked {
-  background: #f5f5f4;
-  border-color: #d6d3d1;
-  color: var(--nm-ink-muted);
+  background: rgba(15, 23, 42, 0.6);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
 }
 
 .gacha-card.rarity-rare.is-owned {
   border-color: #38bdf8;
-  background: #f0f9ff;
+  background: rgba(56, 189, 248, 0.14);
 }
 
 .gacha-card.rarity-legendary.is-owned {
   border-color: #f59e0b;
-  background: #fffbeb;
+  background: rgba(251, 191, 36, 0.16);
 }
 
 .gacha-card-icon {
