@@ -115,9 +115,35 @@ export interface SaveData {
   tutorialCompleted: boolean;
 }
 
+export type LightingMode = 'auto' | 'dusk' | 'night';
+
+export interface MarketLogEntry {
+  id: string;
+  timeLabel: string;
+  type: 'sale' | 'tip' | 'build' | 'upgrade' | 'system';
+  message: string;
+}
+
+export interface StallTelemetry {
+  slotIndex: number;
+  queueCount: number;
+  status: 'idle' | 'serving' | 'busy';
+}
+
+export interface LiveTelemetry {
+  simulatedClock: string;
+  satisfactionRate: number;
+  trafficMultiplier: number;
+  lightingMode: LightingMode;
+  isFollowingCustomer: boolean;
+  stallTelemetry: Record<number, StallTelemetry>;
+  logs: readonly MarketLogEntry[];
+}
+
 export interface WorldSceneCallbacks {
   onSlotSelected(slotIndex: number): void;
   onTipClicked(slotIndex: number): void;
+  onFollowStateChanged?(following: boolean): void;
 }
 
 export interface UIActions {
@@ -131,6 +157,8 @@ export interface UIActions {
   onResetSave(): void;
   onCompleteTutorial(): void;
   onPlayMiniGame?: (slotIndex: number) => void;
+  onToggleLighting?: () => void;
+  onToggleFollowCamera?: () => void;
 }
 
 export interface ISoundFX {

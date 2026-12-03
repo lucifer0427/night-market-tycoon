@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { TOTAL_SLOTS } from '../data/stalls';
 import type {
   DecorationId,
   GamePhase,
+  LightingMode,
   PlacedStall,
   WorldSceneCallbacks,
 } from '../types/game';
@@ -72,6 +76,9 @@ export class WorldScene {
   private readonly directionalLight: THREE.DirectionalLight;
   private readonly streetPointLights: THREE.PointLight[] = [];
   private readonly lanternMaterials: THREE.MeshStandardMaterial[] = [];
+  private readonly guideLineMaterials: THREE.MeshStandardMaterial[] = [];
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
 
   private readonly plotMarkers = new Map<number, THREE.Group>();
   private readonly stallGroups = new Map<number, THREE.Group>();
@@ -82,6 +89,8 @@ export class WorldScene {
 
   private callbacks: WorldSceneCallbacks | null = null;
   private phase: GamePhase = 'prep';
+  private lightingMode: LightingMode = 'auto';
+  private followCustomerId: string | null = null;
   private selectedSlotIndex: number | null = null;
   private hoveredSlotIndex: number | null = null;
   private nightBlend = 0; // 0 = dusk (prep), 1 = night (open/summary)
@@ -128,7 +137,7 @@ export class WorldScene {
     if (isPortrait) {
       this.camera.position.set(0, 18, 28);
     } else {
-      this.camera.position.set(0, 14.5, 21.5);
+      this.camera.position.set(7.5, 14.5, 20.5);
     }
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -153,6 +162,23 @@ export class WorldScene {
     this.renderer.domElement.style.touchAction = 'none';
     this.container.insertBefore(this.renderer.domElement, this.overlayContainer);
 
+    if (!isSoftwareWebGL) {
+      try {
+        this.composer = new EffectComposer(this.renderer);
+        this.composer.addPass(new RenderPass(this.scene, this.camera));
+        this.bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(width, height),
+          0.32,
+          0.55,
+          0.82,
+        );
+        this.composer.addPass(this.bloomPass);
+      } catch {
+        this.composer = null;
+        this.bloomPass = null;
+      }
+    }
+
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
@@ -164,6 +190,12 @@ export class WorldScene {
     this.controls.update();
     this.controls.addEventListener('change', () => {
       this.needsRender = true;
+    });
+    this.controls.addEventListener('start', () => {
+      if (this.followCustomerId !== null) {
+        this.followCustomerId = null;
+        this.callbacks?.onFollowStateChanged?.(false);
+      }
     });
 
     this.ambientLight = new THREE.AmbientLight(DUSK_AMBIENT.getHex(), 0.95);
@@ -210,6 +242,39 @@ export class WorldScene {
   public setPhase(phase: GamePhase): void {
     this.phase = phase;
     this.needsRender = true;
+  }
+
+  public setLightingMode(mode: LightingMode): void {
+    this.lightingMode = mode;
+    this.needsRender = true;
+  }
+
+  public getLightingMode(): LightingMode {
+    return this.lightingMode;
+  }
+
+  public toggleFollowCustomer(): boolean {
+    if (this.followCustomerId !== null) {
+      this.followCustomerId = null;
+      this.callbacks?.onFollowStateChanged?.(false);
+      this.needsRender = true;
+      return false;
+    }
+
+    const firstEntry = this.customers.keys().next();
+    if (firstEntry.done) {
+      this.callbacks?.onFollowStateChanged?.(false);
+      return false;
+    }
+
+    this.followCustomerId = firstEntry.value;
+    this.callbacks?.onFollowStateChanged?.(true);
+    this.needsRender = true;
+    return true;
+  }
+
+  public isFollowingCustomer(): boolean {
+    return this.followCustomerId !== null && this.customers.has(this.followCustomerId);
   }
 
   public syncStalls(stalls: readonly PlacedStall[]): void {
@@ -452,6 +517,13 @@ export class WorldScene {
     if (!agent) {
       return;
     }
+    if (this.followCustomerId === customerId) {
+      const nextKey = Array.from(this.customers.keys()).find((k) => k !== customerId) ?? null;
+      this.followCustomerId = nextKey;
+      if (!nextKey) {
+        this.callbacks?.onFollowStateChanged?.(false);
+      }
+    }
     this.scene.remove(agent.group);
     agent.dispose();
     this.customers.delete(customerId);
@@ -466,8 +538,15 @@ export class WorldScene {
     const clampedDt = Math.min(Math.max(dt, 0), 0.1);
     this.elapsedTime += clampedDt;
 
-    // Smooth dusk <-> cozy night transition
-    const targetNight = this.phase === 'prep' ? 0 : 1;
+    // Smooth dusk <-> cozy night transition (respecting manual lighting override)
+    const targetNight =
+      this.lightingMode === 'dusk'
+        ? 0
+        : this.lightingMode === 'night'
+          ? 1
+          : this.phase === 'prep'
+            ? 0
+            : 1;
     this.nightBlend += (targetNight - this.nightBlend) * Math.min(1, clampedDt * 2.5);
 
     const skyColor = DUSK_SKY.clone().lerp(NIGHT_SKY, this.nightBlend);
@@ -487,9 +566,14 @@ export class WorldScene {
       pt.intensity = pointIntensity;
     }
 
-    const lanternEmissive = THREE.MathUtils.lerp(0.45, 1.35, this.nightBlend);
+    const lanternEmissive = THREE.MathUtils.lerp(0.45, 1.45, this.nightBlend);
     for (const mat of this.lanternMaterials) {
       mat.emissiveIntensity = lanternEmissive;
+    }
+
+    const guideEmissive = THREE.MathUtils.lerp(0.2, 1.15, this.nightBlend);
+    for (const mat of this.guideLineMaterials) {
+      mat.emissiveIntensity = guideEmissive;
     }
 
     // Animate tip icons
@@ -505,6 +589,28 @@ export class WorldScene {
       agent.update(clampedDt, this.camera, vw, vh);
     }
 
+    // Smooth camera follow mode when tracking a customer
+    if (this.followCustomerId !== null) {
+      const targetAgent = this.customers.get(this.followCustomerId);
+      if (targetAgent) {
+        const targetPos = targetAgent.group.position;
+        const lerpAlpha = Math.min(1, clampedDt * 4.0);
+        this.controls.target.lerp(
+          new THREE.Vector3(targetPos.x, 1.0, targetPos.z),
+          lerpAlpha,
+        );
+        const desiredCamPos = new THREE.Vector3(
+          targetPos.x + 4.8,
+          7.2,
+          targetPos.z + 8.5,
+        );
+        this.camera.position.lerp(desiredCamPos, lerpAlpha * 0.7);
+      } else {
+        this.followCustomerId = null;
+        this.callbacks?.onFollowStateChanged?.(false);
+      }
+    }
+
     // Clamp OrbitControls target to street bounds
     this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -5, 5);
     this.controls.target.y = THREE.MathUtils.clamp(this.controls.target.y, 0.2, 3.0);
@@ -513,14 +619,21 @@ export class WorldScene {
 
     const isTransitioning = Math.abs(targetNight - this.nightBlend) > 0.001;
     const hasActiveAnimations =
-      this.phase === 'open' || this.customers.size > 0 || this.tipIcons.size > 0;
+      this.phase === 'open' ||
+      this.customers.size > 0 ||
+      this.tipIcons.size > 0 ||
+      this.followCustomerId !== null;
 
     if (controlsChanged || isTransitioning || hasActiveAnimations) {
       this.needsRender = true;
     }
 
     if (shouldRender && this.needsRender) {
-      this.renderer.render(this.scene, this.camera);
+      if (this.composer) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       this.needsRender = false;
     }
   }
@@ -572,6 +685,7 @@ export class WorldScene {
 
     disposeGroup(this.scene);
     this.controls.dispose();
+    this.composer?.dispose();
     this.renderer.dispose();
 
     if (dom.parentElement) {
@@ -602,13 +716,26 @@ export class WorldScene {
     asphalt.receiveShadow = true;
     this.scene.add(asphalt);
 
-    // Left & right sidewalks
+    // Left & right sidewalks + glowing amber curb guide strips
     const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+    const guideMat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24,
+      emissive: new THREE.Color(0xf59e0b),
+      emissiveIntensity: 0.45,
+      roughness: 0.3,
+    });
+    this.guideLineMaterials.push(guideMat);
+
     for (const sx of [-6.2, 6.2]) {
       const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.1, 38), sidewalkMat);
       sidewalk.position.set(sx, 0.03, 0);
       sidewalk.receiveShadow = true;
       this.scene.add(sidewalk);
+
+      const curbX = sx < 0 ? -3.15 : 3.15;
+      const curbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 36), guideMat);
+      curbStrip.position.set(curbX, 0.085, 0);
+      this.scene.add(curbStrip);
     }
 
     // Center dashed street markings
@@ -869,6 +996,8 @@ export class WorldScene {
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.renderer.setSize(width, height);
+    this.composer?.setSize(width, height);
+    this.bloomPass?.resolution.set(width, height);
     this.needsRender = true;
   }
 }

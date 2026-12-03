@@ -38,6 +38,7 @@ const hud = new HUD(hudRoot, actions, {
   onOpenTutorial: () => engine.openTutorial(),
   onOpenDecoDrawer: () => engine.openDecoDrawer(),
   onOpenGacha: () => engine.openGacha(),
+  onSelectSlot: (slotIndex) => engine.selectSlot(slotIndex),
 });
 const modals = new Modals(modalRoot, actions);
 const miniGames = new MiniGameOverlay(modalRoot, soundFX);

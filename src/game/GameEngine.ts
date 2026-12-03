@@ -2,6 +2,7 @@ import type { GachaItemDef } from '../data/gacha';
 import {
   NIGHT_DURATION_SECONDS,
   getEffectivePrepTime,
+  getStallById,
   getTrafficMultiplier,
 } from '../data/stalls';
 import type {
@@ -11,10 +12,14 @@ import type {
   EconomySnapshot,
   GamePhase,
   ISoundFX,
+  LightingMode,
+  LiveTelemetry,
+  MarketLogEntry,
   MiniGameResult,
   PlacedStall,
   PricingStrategy,
   StallId,
+  StallTelemetry,
   UIActions,
   WorldSceneCallbacks,
 } from '../types/game';
@@ -35,10 +40,14 @@ export interface IWorldScene {
   despawnCustomer(customerId: string): void;
   update(dt: number, shouldRender?: boolean): void;
   dispose(): void;
+  setLightingMode?(mode: LightingMode): void;
+  getLightingMode?(): LightingMode;
+  toggleFollowCustomer?(): boolean;
+  isFollowingCustomer?(): boolean;
 }
 
 export interface IHUD {
-  render(snapshot: EconomySnapshot): void;
+  render(snapshot: EconomySnapshot, telemetry?: LiveTelemetry): void;
   openSlotDrawer(slotIndex: number, snapshot: EconomySnapshot): void;
   openDecoDrawer(snapshot: EconomySnapshot): void;
   closeDrawer(): void;
@@ -106,12 +115,16 @@ export class GameEngine {
 
   private readonly activeCustomers = new Map<string, ActiveCustomer>();
   private readonly activeTips = new Map<number, number>(); // slotIndex -> remainingSec
+  private readonly marketLogs: MarketLogEntry[] = [];
 
   private spawnTimer = 0;
   private tipSpawnTimer = TIP_INITIAL_DELAY_SEC;
   private hudSyncTimer = 0;
   private lastRenderedWholeSec = NIGHT_DURATION_SECONDS;
   private isMiniGameOpen = false;
+  private lightingMode: LightingMode = 'auto';
+  private isFollowingCustomer = false;
+  private logSeq = 0;
 
   constructor(deps: GameEngineDeps) {
     this.economy = deps.economy;
@@ -130,11 +143,14 @@ export class GameEngine {
     this.world.setCallbacks({
       onSlotSelected: (slotIndex) => this.handleSlotSelected(slotIndex),
       onTipClicked: (slotIndex) => this.handleTipClicked(slotIndex),
+      onFollowStateChanged: (following) => {
+        this.isFollowingCustomer = following;
+        this.renderHUD();
+      },
     });
 
-    if (this.hud) {
-      this.hud.render(snap);
-    }
+    this.pushLog('system', `雲端夜市系統連線完成，第 ${snap.day} 夜待命中`);
+    this.renderHUD(snap);
   }
 
   public attachUI(
@@ -147,7 +163,7 @@ export class GameEngine {
     if (miniGames) {
       this.miniGames = miniGames;
     }
-    this.hud.render(this.economy.getSnapshot());
+    this.renderHUD();
   }
 
   public getUIActions(): UIActions {
@@ -162,7 +178,39 @@ export class GameEngine {
       onResetSave: () => this.resetSave(),
       onCompleteTutorial: () => this.completeTutorial(),
       onPlayMiniGame: (slotIndex) => this.openMiniGame(slotIndex),
+      onToggleLighting: () => this.toggleLighting(),
+      onToggleFollowCamera: () => this.toggleFollowCamera(),
     };
+  }
+
+  public toggleLighting(): void {
+    const order: readonly LightingMode[] = ['auto', 'dusk', 'night'];
+    const next = order[(order.indexOf(this.lightingMode) + 1) % order.length];
+    this.lightingMode = next;
+    this.world.setLightingMode?.(next);
+    this.soundFX.playClick();
+    const label = next === 'auto' ? '自動日夜' : next === 'dusk' ? '黃昏視角' : '深夜燈火';
+    this.pushLog('system', `照明模式切換為：${label}`);
+    this.renderHUD();
+  }
+
+  public toggleFollowCamera(): void {
+    this.soundFX.playClick();
+    if (!this.world.toggleFollowCustomer) {
+      return;
+    }
+    const following = this.world.toggleFollowCustomer();
+    this.isFollowingCustomer = following;
+    if (!following && this.economy.getSnapshot().phase !== 'open') {
+      this.hud?.showToast('開張營業有顧客進場後，即可開啟鏡頭跟拍！');
+    } else if (following) {
+      this.pushLog('system', '攝影機已鎖定顧客跟拍模式');
+    }
+    this.renderHUD();
+  }
+
+  public selectSlot(slotIndex: number): void {
+    this.handleSlotSelected(slotIndex);
   }
 
   public getSnapshot(): EconomySnapshot {
@@ -273,7 +321,7 @@ export class GameEngine {
       ) {
         this.hudSyncTimer = 0;
         this.lastRenderedWholeSec = wholeSec;
-        this.hud?.render(this.economy.getSnapshot());
+        this.renderHUD();
       }
     }
 
@@ -293,7 +341,7 @@ export class GameEngine {
     if (snap.stalls.length === 0) {
       if (this.economy.rescueIfSoftLocked()) {
         this.saveManager.save(this.economy.toSaveData());
-        this.hud?.render(this.economy.getSnapshot());
+        this.renderHUD();
         this.hud?.showToast('市政府補助夜市創業金 $100！');
         return;
       }
@@ -316,7 +364,8 @@ export class GameEngine {
     this.world.setSelectedSlot(null);
     this.world.setPhase('open');
     this.soundFX.playClick();
-    this.hud?.render(this.economy.getSnapshot());
+    this.pushLog('system', `第 ${snap.day} 夜正式開張，夜市燈火亮起！`);
+    this.renderHUD();
   }
 
   public settleNight(): void {
@@ -337,7 +386,8 @@ export class GameEngine {
     this.saveManager.save(this.economy.toSaveData());
     this.soundFX.playSettlement();
     this.hud?.closeDrawer();
-    this.hud?.render(snap);
+    this.pushLog('system', `第 ${snap.day} 夜打烊結算，淨利 $${res.data.netProfit}`);
+    this.renderHUD(snap);
     this.modals?.showSummary(res.data, snap.popularity);
   }
 
@@ -351,7 +401,8 @@ export class GameEngine {
     this.world.setPhase('prep');
     this.saveManager.save(this.economy.toSaveData());
     this.soundFX.playClick();
-    this.hud?.render(snap);
+    this.pushLog('system', `進入第 ${snap.day} 夜備料階段`);
+    this.renderHUD(snap);
 
     if (res.data.rescued) {
       this.hud?.showToast('🎁 夜市協會補助了 $100 創業金，繼續加油吧！');
@@ -389,18 +440,21 @@ export class GameEngine {
       }
     }
 
+    this.pushLog('tip', `攤位 #${slotIndex + 1} 收到熱情小費 +$${res.data.tipAmount}`);
     this.hud?.showToast(`✨ 熱情招呼！獲得小費 +$${res.data.tipAmount}！`);
-    this.hud?.render(this.economy.getSnapshot());
+    this.renderHUD();
   }
 
   private buildStall(slotIndex: number, stallId: StallId): void {
     const res = this.economy.buildStall(slotIndex, stallId);
     if (res.ok) {
       const snap = this.economy.getSnapshot();
+      const stallDef = getStallById(stallId);
       this.soundFX.playBuild();
       this.world.syncStalls(snap.stalls);
       this.saveManager.save(this.economy.toSaveData());
-      this.hud?.render(snap);
+      this.pushLog('build', `攤位 #${slotIndex + 1} 擺設完成：${stallDef.name}`);
+      this.renderHUD(snap);
     } else if (res.reason === 'INSUFFICIENT_COINS') {
       this.hud?.showToast('金幣不足喔！');
     }
@@ -410,10 +464,13 @@ export class GameEngine {
     const res = this.economy.upgradeStall(slotIndex);
     if (res.ok) {
       const snap = this.economy.getSnapshot();
+      const placed = snap.stalls.find((s) => s.slotIndex === slotIndex);
+      const stallName = placed ? getStallById(placed.stallId).name : '攤位';
       this.soundFX.playUpgrade();
       this.world.syncStalls(snap.stalls);
       this.saveManager.save(this.economy.toSaveData());
-      this.hud?.render(snap);
+      this.pushLog('upgrade', `攤位 #${slotIndex + 1} ${stallName} 升級至 Lv.${placed?.level ?? 2}`);
+      this.renderHUD(snap);
     } else if (res.reason === 'INSUFFICIENT_COINS') {
       this.hud?.showToast('金幣不足喔！');
     }
@@ -426,7 +483,7 @@ export class GameEngine {
       this.soundFX.playClick();
       this.world.syncStalls(snap.stalls);
       this.saveManager.save(this.economy.toSaveData());
-      this.hud?.render(snap);
+      this.renderHUD(snap);
     }
   }
 
@@ -437,7 +494,8 @@ export class GameEngine {
       this.soundFX.playBuild();
       this.world.syncDecorations(snap.decorations);
       this.saveManager.save(this.economy.toSaveData());
-      this.hud?.render(snap);
+      this.pushLog('build', `街道裝飾已啟用：${decoId}`);
+      this.renderHUD(snap);
     } else if (res.reason === 'INSUFFICIENT_COINS') {
       this.hud?.showToast('金幣不足喔！');
     }
@@ -451,14 +509,14 @@ export class GameEngine {
       this.soundFX.playClick();
     }
     this.saveManager.save(this.economy.toSaveData());
-    this.hud?.render(this.economy.getSnapshot());
+    this.renderHUD();
   }
 
   private completeTutorial(): void {
     this.economy.setTutorialCompleted(true);
     this.soundFX.playClick();
     this.saveManager.save(this.economy.toSaveData());
-    this.hud?.render(this.economy.getSnapshot());
+    this.renderHUD();
   }
 
   private resetSave(): void {
@@ -473,7 +531,9 @@ export class GameEngine {
     this.world.syncStalls(snap.stalls);
     this.world.syncDecorations(snap.decorations);
     this.hud?.closeDrawer();
-    this.hud?.render(snap);
+    this.marketLogs.length = 0;
+    this.pushLog('system', '存檔已重設，歡迎重新開始經營！');
+    this.renderHUD(snap);
     this.hud?.showToast('存檔已重設，歡迎重新開始！');
   }
 
@@ -500,7 +560,13 @@ export class GameEngine {
         if (sale.ok) {
           this.world.triggerCustomerHappy(customer.id, `+$${sale.data.unitPrice}`);
           this.soundFX.playCoin();
-          this.hud?.render(this.economy.getSnapshot());
+          const stall = snap.stalls.find((s) => s.slotIndex === customer.slotIndex);
+          const stallName = stall ? getStallById(stall.stallId).name : '攤位';
+          this.pushLog(
+            'sale',
+            `攤位 #${customer.slotIndex + 1} ${stallName} 售出 1 份 (+$${sale.data.unitPrice})`,
+          );
+          this.renderHUD();
         }
         customer.state = 'happy';
         customer.timer = CUSTOMER_HAPPY_SEC;
@@ -617,5 +683,82 @@ export class GameEngine {
       this.world.hideTipIcon(slotIndex);
     }
     this.activeTips.clear();
+  }
+
+  private renderHUD(snapshot?: EconomySnapshot): void {
+    if (!this.hud) {
+      return;
+    }
+    const snap = snapshot ?? this.economy.getSnapshot();
+    this.hud.render(snap, this.buildLiveTelemetry(snap));
+  }
+
+  private pushLog(type: MarketLogEntry['type'], message: string): void {
+    const snap = this.economy.getSnapshot();
+    const clock = this.getSimulatedClock(snap);
+    this.logSeq += 1;
+    this.marketLogs.unshift({
+      id: `log-${this.logSeq}`,
+      timeLabel: clock.slice(0, 5),
+      type,
+      message,
+    });
+    if (this.marketLogs.length > 18) {
+      this.marketLogs.length = 18;
+    }
+  }
+
+  private getSimulatedClock(snap: EconomySnapshot): string {
+    // Map prep to 17:45:00 and open phase (45s) to 18:00:00 -> 23:00:00
+    if (snap.phase === 'prep') {
+      return '17:45:00';
+    }
+    if (snap.phase === 'summary') {
+      return '23:00:00';
+    }
+    const progress =
+      1 - Math.max(0, Math.min(1, snap.timeRemainingSec / NIGHT_DURATION_SECONDS));
+    const totalMinutes = 18 * 60 + Math.floor(progress * 300); // 18:00 to 23:00
+    const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+    const mm = String(totalMinutes % 60).padStart(2, '0');
+    const ss = String(Math.floor((progress * 300 * 60) % 60)).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  private buildLiveTelemetry(snap: EconomySnapshot): LiveTelemetry {
+    const stallTelemetry: Record<number, StallTelemetry> = {};
+    for (const stall of snap.stalls) {
+      stallTelemetry[stall.slotIndex] = {
+        slotIndex: stall.slotIndex,
+        queueCount: 0,
+        status: 'idle',
+      };
+    }
+
+    for (const cust of this.activeCustomers.values()) {
+      const entry = stallTelemetry[cust.slotIndex];
+      if (entry) {
+        entry.queueCount += 1;
+        entry.status = entry.queueCount >= 2 ? 'busy' : 'serving';
+      }
+    }
+
+    const satisfactionRate = Math.min(
+      99.9,
+      Math.max(70, 82 + snap.popularity * 3.4 + snap.decorations.length * 1.2),
+    );
+    const trafficMultiplier =
+      1 + snap.popularity * 0.25 + snap.decorations.length * 0.15;
+
+    return {
+      simulatedClock: this.getSimulatedClock(snap),
+      satisfactionRate,
+      trafficMultiplier,
+      lightingMode: this.lightingMode,
+      isFollowingCustomer:
+        this.world.isFollowingCustomer?.() ?? this.isFollowingCustomer,
+      stallTelemetry,
+      logs: [...this.marketLogs],
+    };
   }
 }

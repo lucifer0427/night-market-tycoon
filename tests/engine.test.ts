@@ -503,4 +503,28 @@ describe('GameEngine Integration (src/game/GameEngine.ts)', () => {
     expect(world.setSelectedSlot).toHaveBeenLastCalledWith(3);
     expect(hud.openSlotDrawer).toHaveBeenCalledWith(3, engine.getSnapshot());
   });
+
+  it('emits LiveTelemetry with market logs, stall telemetry, and lighting mode toggles', () => {
+    const { actions, hud, world } = createTestHarness();
+    world.setLightingMode = vi.fn();
+
+    actions.onBuildStall(0, 'bubble_tea');
+    actions.onToggleLighting?.();
+
+    expect(world.setLightingMode).toHaveBeenCalledWith('dusk');
+
+    const renderMock = vi.mocked(hud.render);
+    const lastCall = renderMock.mock.calls[renderMock.mock.calls.length - 1];
+    const telemetry = lastCall?.[1];
+
+    expect(telemetry).toBeDefined();
+    expect(telemetry?.lightingMode).toBe('dusk');
+    expect(telemetry?.simulatedClock).toBe('17:45:00');
+    expect(telemetry?.stallTelemetry[0]).toEqual({
+      slotIndex: 0,
+      queueCount: 0,
+      status: 'idle',
+    });
+    expect(telemetry?.logs.some((l) => l.type === 'build')).toBe(true);
+  });
 });
