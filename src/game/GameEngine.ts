@@ -184,13 +184,12 @@ export class GameEngine {
   }
 
   public toggleLighting(): void {
-    const order: readonly LightingMode[] = ['night', 'dusk', 'auto'];
-    const next = order[(order.indexOf(this.lightingMode) + 1) % order.length];
+    const next: LightingMode = this.lightingMode === 'night' ? 'dusk' : 'night';
     this.lightingMode = next;
     this.world.setLightingMode?.(next);
     this.soundFX.playClick();
-    const label = next === 'auto' ? '自動日夜' : next === 'dusk' ? '黃昏視角' : '深夜燈火';
-    this.pushLog('system', `照明模式切換為：${label}`);
+    const label = next === 'dusk' ? '白天晴朗模式' : '夜間燈火運行';
+    this.pushLog('system', `場景切換為：${label}`);
     this.renderHUD();
   }
 
@@ -747,16 +746,41 @@ export class GameEngine {
       99.9,
       Math.max(70, 82 + snap.popularity * 3.4 + snap.decorations.length * 1.2),
     );
+    const satisfactionDelta = Number(
+      ((snap.popularity - 1) * 0.4 + snap.decorations.length * 0.3).toFixed(1),
+    );
     const trafficMultiplier =
       1 + snap.popularity * 0.25 + snap.decorations.length * 0.15;
+
+    const busyStalls = Object.values(stallTelemetry).filter((s) => s.queueCount > 0).length;
+    const activeTrucks = Math.min(3, Math.max(1, Math.ceil(snap.stalls.length / 3)));
+    const activeCleaners = Math.min(4, Math.max(1, busyStalls));
 
     return {
       simulatedClock: this.getSimulatedClock(snap),
       satisfactionRate,
+      satisfactionDelta,
       trafficMultiplier,
       lightingMode: this.lightingMode,
       isFollowingCustomer:
         this.world.isFollowingCustomer?.() ?? this.isFollowingCustomer,
+      weather: {
+        wind: this.lightingMode === 'dusk' ? '185° 6kt' : '273° 10kt',
+        visibility: '10 km',
+        temp: this.lightingMode === 'dusk' ? '26°C' : '19°C',
+        pressure: '1013 hPa',
+      },
+      gse: {
+        supplyTrucks: [activeTrucks, 3],
+        cleaners: [activeCleaners, 4],
+        stallLights: [snap.stalls.length, 8],
+      },
+      timelineEvents: [
+        { id: 'ev-open', label: '開張迎客', progress: 0.12, kind: 'rush' },
+        { id: 'ev-vip', label: '美食團進場', progress: 0.38, kind: 'vip' },
+        { id: 'ev-tip', label: '小費高峰', progress: 0.65, kind: 'tip' },
+        { id: 'ev-close', label: '夜間結算', progress: 0.9, kind: 'rush' },
+      ],
       stallTelemetry,
       logs: [...this.marketLogs],
     };

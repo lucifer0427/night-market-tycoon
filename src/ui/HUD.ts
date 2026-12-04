@@ -70,32 +70,37 @@ export class HUD {
   private readonly rightPanelEl: HTMLElement;
   private readonly stallBoardBodyEl: HTMLDivElement;
   private readonly marketLogBodyEl: HTMLDivElement;
-  private readonly satisfactionValueEl: HTMLDivElement;
+  private readonly laneMainStatusEl: HTMLSpanElement;
+  private readonly laneLoopStatusEl: HTMLSpanElement;
+  private readonly metarWindEl: HTMLSpanElement;
+  private readonly metarVisEl: HTMLSpanElement;
+  private readonly metarTempEl: HTMLSpanElement;
+  private readonly metarPresEl: HTMLSpanElement;
+  private readonly satisfactionValueEl: HTMLSpanElement;
+  private readonly satisfactionDeltaEl: HTMLSpanElement;
   private readonly salesTodayEl: HTMLSpanElement;
   private readonly profitTodayEl: HTMLSpanElement;
-  private readonly trafficValueEl: HTMLSpanElement;
-  private readonly tipBonusValueEl: HTMLSpanElement;
-  private readonly slotDotsEl: HTMLDivElement;
-  private readonly decoDotsEl: HTMLDivElement;
-  private readonly mobileTelemetryBtnEl: HTMLButtonElement;
+  private readonly gseBodyEl: HTMLDivElement;
 
   private readonly bottomBarEl: HTMLDivElement;
+  private readonly timelineTrackEl: HTMLDivElement;
   private readonly timelineFillEl: HTMLDivElement;
+  private readonly timelineNowLineEl: HTMLDivElement;
+  private readonly timelineEventsEl: HTMLDivElement;
   private readonly toastContainerEl: HTMLDivElement;
   private readonly drawerHostEl: HTMLDivElement;
 
   private readonly coinsValueEl: HTMLSpanElement;
-  private readonly tokensValueEl: HTMLSpanElement;
   private readonly popValueEl: HTMLSpanElement;
   private readonly nightLabelEl: HTMLSpanElement;
   private readonly clockValueEl: HTMLSpanElement;
-  private readonly clockPhaseBadgeEl: HTMLSpanElement;
-  private readonly timerTextEl: HTMLSpanElement;
-  private readonly timerTrackEl: HTMLDivElement;
-  private readonly timerFillEl: HTMLDivElement;
+  private readonly clockSubEl: HTMLSpanElement;
   private readonly followBtnEl: HTMLButtonElement;
   private readonly lightingBtnEl: HTMLButtonElement;
-  private readonly muteBtnEl: HTMLButtonElement;
+  private readonly menuBtnEl: HTMLButtonElement;
+  private readonly menuDropdownEl: HTMLDivElement;
+  private readonly muteMenuBtnEl: HTMLButtonElement;
+  private readonly mobileTelemetryMenuBtnEl: HTMLButtonElement;
 
   private readonly bottomHintEl: HTMLSpanElement;
   private readonly startBtnEl: HTMLButtonElement;
@@ -103,6 +108,7 @@ export class HUD {
   private drawerMode: DrawerMode = { type: 'none' };
   private renderedDrawerKey: string | null = null;
   private lastSnapshot: EconomySnapshot | null = null;
+  private menuOpen = false;
   private mobilePanelsOpen = false;
   private escapeListener: ((event: KeyboardEvent) => void) | null = null;
 
@@ -124,113 +130,103 @@ export class HUD {
     this.toastContainerEl = createEl('div', 'hud-toast-container');
     this.drawerHostEl = createEl('div');
 
-    // Build top bar DOM once to preserve focus across 0.15s ticks
-    const statsGroup = createEl('div', 'hud-stats-group');
+    // === 1. Ultra-Clean Single-Line Top Bar ===
+    const leftGroup = createEl('div', 'hud-top-left');
 
     const brandPill = createEl('div', 'hud-brand-pill');
-    brandPill.append(
-      createEl('span', 'hud-brand-icon', '🏮'),
-      createEl('div', 'hud-brand-text-wrap'),
-    );
-    const brandTextWrap = brandPill.lastElementChild as HTMLDivElement;
+    brandPill.append(createEl('span', 'hud-brand-icon', '🏮'));
+    const brandTextWrap = createEl('div', 'hud-brand-text-wrap');
     brandTextWrap.append(
       createEl('span', 'hud-brand-title', '臺灣夜市大亨'),
-      createEl('span', 'hud-brand-sub', 'NIGHT MARKET · TPE'),
+      createEl('span', 'hud-brand-sub', 'NIGHTMARKET · TPE'),
     );
+    brandPill.append(brandTextWrap);
 
-    const coinsPill = createEl('div', 'hud-stat-pill');
-    this.coinsValueEl = createEl('span', 'hud-stat-value', '$0');
-    coinsPill.append(createEl('span', undefined, '💰 金幣'), this.coinsValueEl);
+    const compactStats = createEl('div', 'hud-compact-stats');
+    this.nightLabelEl = createEl('span', 'hud-compact-chip is-night', '第1夜');
+    this.coinsValueEl = createEl('span', 'hud-compact-chip is-coins', '$0');
+    this.popValueEl = createEl('span', 'hud-compact-chip is-pop', '★ 1.0');
+    compactStats.append(this.nightLabelEl, this.coinsValueEl, this.popValueEl);
 
-    const tokensPill = createEl('div', 'hud-stat-pill');
-    this.tokensValueEl = createEl('span', 'hud-stat-value', '0');
-    tokensPill.append(createEl('span', undefined, '🪙 代幣'), this.tokensValueEl);
-
-    const popPill = createEl('div', 'hud-stat-pill');
-    this.popValueEl = createEl('span', 'hud-stat-value', '1.0');
-    popPill.append(createEl('span', undefined, '⭐ 夜市人氣'), this.popValueEl);
-
-    const nightPill = createEl('div', 'hud-stat-pill hud-night-pill');
-    const nightRow = createEl('div', 'hud-night-row');
-    this.nightLabelEl = createEl('span', undefined, '🌙 第 1 夜');
-    this.timerTextEl = createEl('span', 'hud-timer-text', '');
-    this.timerTextEl.style.display = 'none';
-    nightRow.append(this.nightLabelEl, this.timerTextEl);
-
-    this.timerTrackEl = createEl('div', 'hud-timer-track');
-    this.timerFillEl = createEl('div', 'hud-timer-fill');
-    this.timerTrackEl.append(this.timerFillEl);
-    this.timerTrackEl.style.display = 'none';
-    nightPill.append(nightRow, this.timerTrackEl);
+    leftGroup.append(brandPill, compactStats);
 
     const clockPill = createEl('div', 'hud-clock-pill');
     this.clockValueEl = createEl('span', 'hud-clock-time', '17:45:00');
-    this.clockPhaseBadgeEl = createEl('span', 'hud-clock-badge', '備料中');
-    clockPill.append(this.clockValueEl, this.clockPhaseBadgeEl);
-
-    statsGroup.append(brandPill, coinsPill, tokensPill, popPill, nightPill, clockPill);
+    this.clockSubEl = createEl('span', 'hud-clock-sub', '本地時間\n夜間運行');
+    clockPill.append(this.clockValueEl, this.clockSubEl);
 
     const actionsGroup = createEl('div', 'hud-actions-group');
 
-    this.followBtnEl = createBtn('hud-btn hud-btn-telemetry', '🎥 跟拍顧客', () => {
+    this.followBtnEl = createBtn('hud-btn hud-btn-telemetry', '🎥 跟拍巡街', () => {
       this.actions.onToggleFollowCamera?.();
     });
     this.followBtnEl.setAttribute('aria-pressed', 'false');
 
-    this.lightingBtnEl = createBtn('hud-btn hud-btn-telemetry', '🌗 自動日夜', () => {
+    this.lightingBtnEl = createBtn('hud-btn hud-btn-telemetry', '☀️ 切換白天', () => {
       this.actions.onToggleLighting?.();
     });
 
-    const gachaBtn = createBtn('hud-btn hud-btn-gacha', '🎁 扭蛋機', () => {
+    const menuWrap = createEl('div', 'hud-menu-wrap');
+    this.menuBtnEl = createBtn('hud-btn hud-btn-menu', '⚙️ 選單', () => {
+      this.menuOpen = !this.menuOpen;
+      this.menuDropdownEl.classList.toggle('is-open', this.menuOpen);
+      this.menuBtnEl.setAttribute('aria-expanded', String(this.menuOpen));
+    });
+    this.menuBtnEl.setAttribute('aria-expanded', 'false');
+
+    this.menuDropdownEl = createEl('div', 'hud-menu-dropdown');
+
+    const gachaBtn = createBtn('hud-menu-item', '🎁 扭蛋機', () => {
+      this.closeMenu();
       this.callbacks.onOpenGacha?.();
     });
-
-    const decoBtn = createBtn('hud-btn hud-btn-accent', '🏮 街道裝飾', () => {
+    const decoBtn = createBtn('hud-menu-item', '🏮 街道裝飾', () => {
+      this.closeMenu();
       if (this.callbacks.onOpenDecoDrawer) {
         this.callbacks.onOpenDecoDrawer();
       } else if (this.lastSnapshot) {
         this.openDecoDrawer(this.lastSnapshot);
       }
     });
-
-    const encycBtn = createBtn('hud-btn', '📖 圖鑑', () => {
+    const encycBtn = createBtn('hud-menu-item', '📖 文化圖鑑', () => {
+      this.closeMenu();
       this.callbacks.onOpenEncyclopedia?.();
     });
-
-    this.muteBtnEl = createBtn('hud-btn', '🔊 音效', () => {
+    this.muteMenuBtnEl = createBtn('hud-menu-item', '🔊 音效：開啟', () => {
       this.actions.onToggleMute();
     });
-    this.muteBtnEl.setAttribute('aria-pressed', 'false');
-
-    const tutorialBtn = createBtn('hud-btn', '❓ 新手說明', () => {
+    const tutorialBtn = createBtn('hud-menu-item', '❓ 新手說明', () => {
+      this.closeMenu();
       this.callbacks.onOpenTutorial?.();
     });
-
-    this.mobileTelemetryBtnEl = createBtn('hud-btn hud-btn-mobile-toggle', '📊 戰情', () => {
+    this.mobileTelemetryMenuBtnEl = createBtn('hud-menu-item is-mobile-only', '📊 展開戰情面板', () => {
+      this.closeMenu();
       this.mobilePanelsOpen = !this.mobilePanelsOpen;
       this.telemetryGridEl.classList.toggle('is-mobile-open', this.mobilePanelsOpen);
-      this.mobileTelemetryBtnEl.setAttribute('aria-pressed', String(this.mobilePanelsOpen));
+      this.mobileTelemetryMenuBtnEl.textContent = this.mobilePanelsOpen
+        ? '📊 收合戰情面板'
+        : '📊 展開戰情面板';
     });
-    this.mobileTelemetryBtnEl.setAttribute('aria-pressed', 'false');
 
-    actionsGroup.append(
-      this.followBtnEl,
-      this.lightingBtnEl,
+    this.menuDropdownEl.append(
+      this.mobileTelemetryMenuBtnEl,
       gachaBtn,
       decoBtn,
       encycBtn,
-      this.muteBtnEl,
+      this.muteMenuBtnEl,
       tutorialBtn,
-      this.mobileTelemetryBtnEl,
     );
-    this.topBarEl.append(statsGroup, actionsGroup);
+    menuWrap.append(this.menuBtnEl, this.menuDropdownEl);
 
-    // Left Panel: Stall Board + Live Market Log
+    actionsGroup.append(this.followBtnEl, this.lightingBtnEl, menuWrap);
+    this.topBarEl.append(leftGroup, clockPill, actionsGroup);
+
+    // === 2. Left Panel: FIDS Stall Board + ATC Market Log ===
     this.leftPanelEl = createEl('aside', 'hud-side-panel hud-left-panel');
     const stallSection = createEl('div', 'telemetry-section');
     const stallHeader = createEl('div', 'telemetry-header');
     stallHeader.append(
-      createEl('span', 'telemetry-title', '攤位看板 STALLS'),
+      createEl('span', 'telemetry-title', '攤位看板 FIDS'),
       createEl('span', 'telemetry-live-dot', '● LIVE'),
     );
     this.stallBoardBodyEl = createEl('div', 'stall-board-list');
@@ -239,94 +235,134 @@ export class HUD {
     const logSection = createEl('div', 'telemetry-section telemetry-log-section');
     const logHeader = createEl('div', 'telemetry-header');
     logHeader.append(
-      createEl('span', 'telemetry-title', '夜市通訊 MARKET LOG'),
-      createEl('span', 'telemetry-sub', 'ATC FEED'),
+      createEl('span', 'telemetry-title', '夜市廣播 ATC'),
+      createEl('span', 'telemetry-sub', 'LIVE'),
     );
     this.marketLogBodyEl = createEl('div', 'market-log-list');
     logSection.append(logHeader, this.marketLogBodyEl);
 
     this.leftPanelEl.append(stallSection, logSection);
 
-    // Right Panel: Satisfaction + Traffic + Slots/Deco Matrix
+    // === 3. Right Panel: LANE + METAR + OTP + GSE ===
     this.rightPanelEl = createEl('aside', 'hud-side-panel hud-right-panel');
 
+    // LANE
+    const laneSection = createEl('div', 'telemetry-section');
+    const laneHeader = createEl('div', 'telemetry-header');
+    laneHeader.append(
+      createEl('span', 'telemetry-title', '動線狀態 LANE'),
+      createEl('span', 'telemetry-sub', 'TPE-NM'),
+    );
+    const laneList = createEl('div', 'lane-status-list');
+    this.laneMainStatusEl = createEl('span', 'lane-badge is-active', '● 待命');
+    this.laneLoopStatusEl = createEl('span', 'lane-badge is-active', '● 運行中');
+    const laneRow1 = createEl('div', 'lane-row');
+    laneRow1.append(createEl('span', 'lane-code', 'M1'), createEl('span', 'lane-name', '主街人流'), this.laneMainStatusEl);
+    const laneRow2 = createEl('div', 'lane-row');
+    laneRow2.append(createEl('span', 'lane-code', 'R2'), createEl('span', 'lane-name', '外環補給'), this.laneLoopStatusEl);
+    laneList.append(laneRow1, laneRow2);
+    laneSection.append(laneHeader, laneList);
+
+    // METAR
+    const metarSection = createEl('div', 'telemetry-section');
+    const metarHeader = createEl('div', 'telemetry-header');
+    metarHeader.append(createEl('span', 'telemetry-title', '天氣 METAR'));
+    const metarGrid = createEl('div', 'metar-grid');
+    this.metarWindEl = createEl('span', 'metar-val', '273° 10kt');
+    this.metarVisEl = createEl('span', 'metar-val', '10 km');
+    this.metarTempEl = createEl('span', 'metar-val', '19°C');
+    this.metarPresEl = createEl('span', 'metar-val', '1013 hPa');
+    const m1 = createEl('div', 'metar-item');
+    m1.append(createEl('span', 'metar-label', '風向風速'), this.metarWindEl);
+    const m2 = createEl('div', 'metar-item');
+    m2.append(createEl('span', 'metar-label', '能見度'), this.metarVisEl);
+    const m3 = createEl('div', 'metar-item');
+    m3.append(createEl('span', 'metar-label', '氣溫'), this.metarTempEl);
+    const m4 = createEl('div', 'metar-item');
+    m4.append(createEl('span', 'metar-label', '氣壓'), this.metarPresEl);
+    metarGrid.append(m1, m2, m3, m4);
+    metarSection.append(metarHeader, metarGrid);
+
+    // OTP
     const kpiSection = createEl('div', 'telemetry-section');
     const kpiHeader = createEl('div', 'telemetry-header');
-    kpiHeader.append(
-      createEl('span', 'telemetry-title', '顧客滿意度 OTP'),
-      createEl('span', 'telemetry-sub', '即時營運'),
-    );
-    this.satisfactionValueEl = createEl('div', 'telemetry-kpi-big', '85.4%');
-    const kpiSubGrid = createEl('div', 'telemetry-kv-grid');
-    this.salesTodayEl = createEl('span', 'telemetry-kv-val', '0 份');
-    this.profitTodayEl = createEl('span', 'telemetry-kv-val', '$0');
-    const salesRow = createEl('div', 'telemetry-kv-item');
-    salesRow.append(createEl('span', 'telemetry-kv-label', '今日銷量'), this.salesTodayEl);
-    const profitRow = createEl('div', 'telemetry-kv-item');
-    profitRow.append(createEl('span', 'telemetry-kv-label', '預估淨利'), this.profitTodayEl);
-    kpiSubGrid.append(salesRow, profitRow);
-    kpiSection.append(kpiHeader, this.satisfactionValueEl, kpiSubGrid);
+    kpiHeader.append(createEl('span', 'telemetry-title', '滿意度 OTP'));
+    const otpRow = createEl('div', 'otp-hero-row');
+    this.satisfactionValueEl = createEl('span', 'telemetry-kpi-big', '85.4%');
+    this.satisfactionDeltaEl = createEl('span', 'otp-delta', '▲ 0.0');
+    otpRow.append(this.satisfactionValueEl, this.satisfactionDeltaEl);
+    const otpSub = createEl('div', 'otp-sub-rows');
+    this.salesTodayEl = createEl('span', 'otp-sub-val', '0');
+    this.profitTodayEl = createEl('span', 'otp-sub-val', '$0');
+    const sub1 = createEl('div', 'otp-sub-row');
+    sub1.append(createEl('span', 'otp-sub-label', '今日銷量'), this.salesTodayEl);
+    const sub2 = createEl('div', 'otp-sub-row');
+    sub2.append(createEl('span', 'otp-sub-label', '預估淨利'), this.profitTodayEl);
+    otpSub.append(sub1, sub2);
+    kpiSection.append(kpiHeader, otpRow, otpSub);
 
-    const envSection = createEl('div', 'telemetry-section');
-    const envHeader = createEl('div', 'telemetry-header');
-    envHeader.append(
-      createEl('span', 'telemetry-title', '環境氣象 METAR'),
-      createEl('span', 'telemetry-sub', '22°C · 微風'),
-    );
-    const envGrid = createEl('div', 'telemetry-kv-grid');
-    this.trafficValueEl = createEl('span', 'telemetry-kv-val', '1.3x');
-    this.tipBonusValueEl = createEl('span', 'telemetry-kv-val', '+$0');
-    const trafficItem = createEl('div', 'telemetry-kv-item');
-    trafficItem.append(createEl('span', 'telemetry-kv-label', '人潮倍率'), this.trafficValueEl);
-    const tipItem = createEl('div', 'telemetry-kv-item');
-    tipItem.append(createEl('span', 'telemetry-kv-label', '小費加成'), this.tipBonusValueEl);
-    envGrid.append(trafficItem, tipItem);
-    envSection.append(envHeader, envGrid);
+    // GSE
+    const gseSection = createEl('div', 'telemetry-section');
+    const gseHeader = createEl('div', 'telemetry-header');
+    gseHeader.append(createEl('span', 'telemetry-title', '地勤車隊 GSE'));
+    this.gseBodyEl = createEl('div', 'gse-list');
+    gseSection.append(gseHeader, this.gseBodyEl);
 
-    const facilitySection = createEl('div', 'telemetry-section');
-    const facilityHeader = createEl('div', 'telemetry-header');
-    facilityHeader.append(
-      createEl('span', 'telemetry-title', '攤位與設施 GSE'),
-      createEl('span', 'telemetry-sub', '8 格位'),
-    );
-    this.slotDotsEl = createEl('div', 'telemetry-dots-row');
-    this.decoDotsEl = createEl('div', 'telemetry-deco-row');
-    facilitySection.append(facilityHeader, this.slotDotsEl, this.decoDotsEl);
-
-    this.rightPanelEl.append(kpiSection, envSection, facilitySection);
+    this.rightPanelEl.append(laneSection, metarSection, kpiSection, gseSection);
     this.telemetryGridEl.append(this.leftPanelEl, this.rightPanelEl);
 
-    // Build bottom bar DOM once (Timeline + CTA)
+    // === 4. Bottom Full-Width Timeline + CTA ===
     const bottomCard = createEl('div', 'hud-bottom-card');
+    const timelineLegend = createEl('div', 'hud-timeline-legend');
+    timelineLegend.append(
+      createEl('span', 'timeline-legend-title', '時間軸'),
+      createEl('span', 'timeline-legend-dot is-rush', '● 營業'),
+      createEl('span', 'timeline-legend-dot is-vip', '● 美食團'),
+    );
+
     const timelineWrap = createEl('div', 'hud-timeline-wrap');
     const timelineLabels = createEl('div', 'hud-timeline-labels');
     timelineLabels.append(
-      createEl('span', undefined, '18:00 開張'),
+      createEl('span', undefined, '18:00'),
+      createEl('span', undefined, '19:30'),
       createEl('span', 'hud-timeline-now', 'NOW'),
-      createEl('span', undefined, '23:00 打烊'),
+      createEl('span', undefined, '21:30'),
+      createEl('span', undefined, '23:00'),
     );
-    const timelineTrack = createEl('div', 'hud-timeline-track');
+    this.timelineTrackEl = createEl('div', 'hud-timeline-track');
     this.timelineFillEl = createEl('div', 'hud-timeline-fill');
-    timelineTrack.append(this.timelineFillEl);
+    this.timelineNowLineEl = createEl('div', 'hud-timeline-now-line');
+    this.timelineEventsEl = createEl('div', 'hud-timeline-events');
+    this.timelineTrackEl.append(
+      this.timelineFillEl,
+      this.timelineEventsEl,
+      this.timelineNowLineEl,
+    );
     this.bottomHintEl = createEl('span', 'hud-bottom-hint', '');
-    timelineWrap.append(timelineLabels, timelineTrack, this.bottomHintEl);
+    timelineWrap.append(timelineLabels, this.timelineTrackEl, this.bottomHintEl);
 
-    this.startBtnEl = createBtn('btn-primary-cta', '🌙 夜市開張！', () => {
+    this.startBtnEl = createBtn('btn-primary-cta', '🌙 開張營業', () => {
       this.closeDrawer();
       this.actions.onStartNight();
     });
-    bottomCard.append(timelineWrap, this.startBtnEl);
+    bottomCard.append(timelineLegend, timelineWrap, this.startBtnEl);
     this.bottomBarEl.append(bottomCard);
 
     this.shellEl.append(this.topBarEl, this.telemetryGridEl, this.bottomBarEl);
     this.root.append(this.shellEl, this.toastContainerEl, this.drawerHostEl);
   }
 
+  private closeMenu(): void {
+    this.menuOpen = false;
+    this.menuDropdownEl.classList.remove('is-open');
+    this.menuBtnEl.setAttribute('aria-expanded', 'false');
+  }
+
   public render(snapshot: EconomySnapshot, telemetry?: LiveTelemetry): void {
     this.lastSnapshot = snapshot;
     this.renderTopBar(snapshot, telemetry);
     this.renderTelemetryPanels(snapshot, telemetry);
-    this.renderBottomBar(snapshot);
+    this.renderBottomBar(snapshot, telemetry);
 
     if (this.drawerMode.type !== 'none') {
       const drawerKey =
@@ -385,56 +421,38 @@ export class HUD {
 
   private renderTopBar(snapshot: EconomySnapshot, telemetry?: LiveTelemetry): void {
     this.coinsValueEl.textContent = `$${snapshot.coins}`;
-    this.tokensValueEl.textContent = `${snapshot.gachaTokens}`;
-    this.popValueEl.textContent = snapshot.popularity.toFixed(1);
-    this.nightLabelEl.textContent = `🌙 第 ${snapshot.day} 夜`;
+    this.popValueEl.textContent = `★ ${snapshot.popularity.toFixed(1)}`;
+    this.nightLabelEl.textContent = `第${snapshot.day}夜`;
 
     const clockText =
       telemetry?.simulatedClock ??
       (snapshot.phase === 'open' ? '20:30:00' : snapshot.phase === 'summary' ? '23:00:00' : '17:45:00');
     this.clockValueEl.textContent = clockText;
-    this.clockPhaseBadgeEl.textContent =
-      snapshot.phase === 'open' ? 'LIVE 營業' : snapshot.phase === 'summary' ? '結算中' : '備料中';
-    this.clockPhaseBadgeEl.className =
-      snapshot.phase === 'open'
-        ? 'hud-clock-badge is-live'
-        : 'hud-clock-badge';
 
-    const lightingMode = telemetry?.lightingMode ?? 'auto';
+    const lightingMode = telemetry?.lightingMode ?? 'night';
+    const modeLabel = lightingMode === 'dusk' ? '日間模式' : '夜間運行';
+    const phaseLabel =
+      snapshot.phase === 'open' ? '營業中' : snapshot.phase === 'summary' ? '結算中' : '備料中';
+    this.clockSubEl.textContent = `${phaseLabel}\n${modeLabel}`;
+
     this.lightingBtnEl.textContent =
-      lightingMode === 'dusk' ? '🌇 黃昏視角' : lightingMode === 'night' ? '🌃 深夜燈火' : '🌗 自動日夜';
+      lightingMode === 'dusk' ? '🌙 切換夜間' : '☀️ 切換白天';
 
     const following = telemetry?.isFollowingCustomer ?? false;
     this.followBtnEl.setAttribute('aria-pressed', String(following));
     this.followBtnEl.classList.toggle('is-active', following);
-    this.followBtnEl.textContent = following ? '🎯 跟拍中' : '🎥 跟拍顧客';
+    this.followBtnEl.textContent = following ? '🎯 跟拍中' : '🎥 跟拍巡街';
 
-    if (snapshot.phase === 'open') {
-      const sec = Math.max(0, Math.ceil(snapshot.timeRemainingSec));
-      this.timerTextEl.textContent = `${sec} 秒`;
-      this.timerTextEl.style.display = '';
-
-      const pct = Math.max(
-        0,
-        Math.min(100, (snapshot.timeRemainingSec / NIGHT_DURATION_SECONDS) * 100),
-      );
-      this.timerFillEl.style.width = `${pct.toFixed(1)}%`;
-      this.timerTrackEl.style.display = '';
-    } else {
-      this.timerTextEl.style.display = 'none';
-      this.timerTrackEl.style.display = 'none';
-    }
-
-    const muteLabel = snapshot.soundMuted ? '🔇 靜音' : '🔊 音效';
-    this.muteBtnEl.textContent = muteLabel;
-    this.muteBtnEl.setAttribute('aria-pressed', String(snapshot.soundMuted));
+    const muteLabel = snapshot.soundMuted ? '🔇 音效：靜音' : '🔊 音效：開啟';
+    this.muteMenuBtnEl.textContent = muteLabel;
+    this.muteMenuBtnEl.setAttribute('aria-pressed', String(snapshot.soundMuted));
   }
 
   private renderTelemetryPanels(
     snapshot: EconomySnapshot,
     telemetry?: LiveTelemetry,
   ): void {
-    // 1. Stall Live Board (8 slots)
+    // 1. FIDS Stall Board
     const stallBySlot = new Map<number, PlacedStall>(
       snapshot.stalls.map((s) => [s.slotIndex, s]),
     );
@@ -451,16 +469,16 @@ export class HUD {
       if (placed) {
         const def = getStallById(placed.stallId);
         const nameEl = createEl('span', 'stall-board-name', `${def.icon} ${def.name}`);
-        const lvEl = createEl('span', 'stall-board-lv', `Lv.${placed.level}`);
+        const lvEl = createEl('span', 'stall-board-lv', `Lv${placed.level}`);
         const t = telemetry?.stallTelemetry[i];
-        let badgeText = snapshot.phase === 'open' ? '待客中' : '備料中';
+        let badgeText = snapshot.phase === 'open' ? '待客' : '備料';
         let badgeClass = 'stall-status-badge';
         if (snapshot.phase === 'open' && t) {
           if (t.status === 'busy') {
-            badgeText = `排隊 ${t.queueCount}`;
+            badgeText = `排隊${t.queueCount}`;
             badgeClass = 'stall-status-badge is-busy';
           } else if (t.status === 'serving') {
-            badgeText = '熱賣中';
+            badgeText = '熱賣';
             badgeClass = 'stall-status-badge is-serving';
           }
         }
@@ -468,23 +486,23 @@ export class HUD {
       } else {
         row.append(
           slotTag,
-          createEl('span', 'stall-board-name', '空地待招租'),
+          createEl('span', 'stall-board-name', '空地待租'),
           createEl('span', 'stall-board-lv', '--'),
-          createEl('span', 'stall-status-badge is-empty', '可建造'),
+          createEl('span', 'stall-status-badge is-empty', '建造'),
         );
       }
       stallRows.push(row);
     }
     this.stallBoardBodyEl.replaceChildren(...stallRows);
 
-    // 2. Market Live Log
+    // 2. ATC Market Log
     const logs = telemetry?.logs ?? [];
     if (logs.length === 0) {
       this.marketLogBodyEl.replaceChildren(
         createEl('div', 'market-log-empty', '等待夜市開張訊號...'),
       );
     } else {
-      const logNodes = logs.slice(0, 8).map((entry) => {
+      const logNodes = logs.slice(0, 7).map((entry) => {
         const item = createEl('div', `market-log-item is-${entry.type}`);
         item.append(
           createEl('span', 'market-log-time', entry.timeLabel),
@@ -495,10 +513,28 @@ export class HUD {
       this.marketLogBodyEl.replaceChildren(...logNodes);
     }
 
-    // 3. Right Panel KPI & Facility Status
+    // 3. Right Panel: LANE + METAR + OTP + GSE
+    this.laneMainStatusEl.textContent =
+      snapshot.phase === 'open' ? '● 熱鬧擁擠' : '● 順暢待命';
+    this.laneMainStatusEl.className =
+      snapshot.phase === 'open' ? 'lane-badge is-busy' : 'lane-badge is-active';
+
+    const w = telemetry?.weather ?? {
+      wind: '273° 10kt',
+      visibility: '10 km',
+      temp: '19°C',
+      pressure: '1013 hPa',
+    };
+    this.metarWindEl.textContent = w.wind;
+    this.metarVisEl.textContent = w.visibility;
+    this.metarTempEl.textContent = w.temp;
+    this.metarPresEl.textContent = w.pressure;
+
     const satisfaction = telemetry?.satisfactionRate ?? Math.min(99.9, 82 + snapshot.popularity * 3.4);
+    const delta = telemetry?.satisfactionDelta ?? 0.4;
     this.satisfactionValueEl.textContent = `${satisfaction.toFixed(1)}%`;
-    this.salesTodayEl.textContent = `${snapshot.currentLedger.totalSales} 份`;
+    this.satisfactionDeltaEl.textContent = `▲ ${delta.toFixed(1)}`;
+    this.salesTodayEl.textContent = `${snapshot.currentLedger.totalSales}`;
     const estProfit =
       snapshot.currentLedger.totalRevenue +
       snapshot.currentLedger.bonusTips -
@@ -506,36 +542,30 @@ export class HUD {
       snapshot.currentLedger.cleaningFee;
     this.profitTodayEl.textContent = `${estProfit >= 0 ? '+' : ''}$${estProfit}`;
 
-    const traffic = telemetry?.trafficMultiplier ?? 1 + snapshot.popularity * 0.25;
-    this.trafficValueEl.textContent = `${traffic.toFixed(1)}x`;
-    const tipBonus = snapshot.decorations.reduce(
-      (sum, id) => sum + (DECORATION_CATALOG.find((d) => d.id === id)?.tipBonus ?? 0),
-      0,
+    const gse = telemetry?.gse ?? {
+      supplyTrucks: [1, 3],
+      cleaners: [1, 4],
+      stallLights: [snapshot.stalls.length, 8],
+    };
+    this.gseBodyEl.replaceChildren(
+      this.createGseRow('補給車', gse.supplyTrucks[0], gse.supplyTrucks[1]),
+      this.createGseRow('清潔隊', gse.cleaners[0], gse.cleaners[1]),
+      this.createGseRow('攤位燈', gse.stallLights[0], gse.stallLights[1]),
     );
-    this.tipBonusValueEl.textContent = `+$${tipBonus}`;
-
-    const dotNodes: HTMLElement[] = [];
-    for (let i = 0; i < TOTAL_SLOTS; i++) {
-      const hasStall = stallBySlot.has(i);
-      const dot = createEl('span', hasStall ? 'telemetry-slot-dot is-filled' : 'telemetry-slot-dot');
-      dot.title = `攤位 #${i + 1}`;
-      dotNodes.push(dot);
-    }
-    dotNodes.push(createEl('span', 'telemetry-dots-count', `${snapshot.stalls.length}/${TOTAL_SLOTS}`));
-    this.slotDotsEl.replaceChildren(...dotNodes);
-
-    const decoNodes = DECORATION_CATALOG.map((deco) => {
-      const owned = snapshot.decorations.includes(deco.id);
-      return createEl(
-        'span',
-        owned ? 'telemetry-deco-chip is-owned' : 'telemetry-deco-chip',
-        `${deco.icon} ${deco.name}`,
-      );
-    });
-    this.decoDotsEl.replaceChildren(...decoNodes);
   }
 
-  private renderBottomBar(snapshot: EconomySnapshot): void {
+  private createGseRow(label: string, active: number, total: number): HTMLElement {
+    const row = createEl('div', 'gse-row');
+    row.append(createEl('span', 'gse-label', label));
+    const blocks = createEl('div', 'gse-blocks');
+    for (let i = 0; i < total; i++) {
+      blocks.append(createEl('span', i < active ? 'gse-block is-on' : 'gse-block'));
+    }
+    row.append(blocks, createEl('span', 'gse-count', `${active}/${total}`));
+    return row;
+  }
+
+  private renderBottomBar(snapshot: EconomySnapshot, telemetry?: LiveTelemetry): void {
     const progressPct =
       snapshot.phase === 'open'
         ? Math.max(
@@ -551,19 +581,30 @@ export class HUD {
           ? 100
           : 0;
     this.timelineFillEl.style.width = `${progressPct.toFixed(1)}%`;
+    this.timelineNowLineEl.style.left = `${progressPct.toFixed(1)}%`;
+
+    const events = telemetry?.timelineEvents ?? [];
+    const dotNodes = events.map((ev) => {
+      const dot = createEl('span', `timeline-event-dot is-${ev.kind}`);
+      dot.style.left = `${(ev.progress * 100).toFixed(1)}%`;
+      dot.title = ev.label;
+      dot.textContent = `● ${ev.label}`;
+      return dot;
+    });
+    this.timelineEventsEl.replaceChildren(...dotNodes);
 
     if (snapshot.phase === 'prep') {
       this.bottomHintEl.textContent =
         snapshot.stalls.length === 0
-          ? '👆 點擊發光空地擺出第一個攤位吧！'
-          : '✨ 擺好攤位或裝飾街道後，就能開張迎客囉！';
+          ? '點擊發光空地擺出第一個攤位，或按右側「開張營業」'
+          : '擺好攤位與裝飾後，按右側即可開張迎客';
       this.startBtnEl.style.display = '';
     } else if (snapshot.phase === 'open') {
       const sec = Math.max(0, Math.ceil(snapshot.timeRemainingSec));
-      this.bottomHintEl.textContent = `⏰ 營業倒數 ${sec} 秒 ｜ ✨ 看到攤位上方冒出金幣氣泡時，快點擊收小費！`;
+      this.bottomHintEl.textContent = `營業倒數 ${sec}s ｜ 點擊攤位上方金幣氣泡收小費`;
       this.startBtnEl.style.display = 'none';
     } else {
-      this.bottomHintEl.textContent = '📊 今日營業結束，來看看帳本吧！';
+      this.bottomHintEl.textContent = '今日營業結束，請檢視結算帳本';
       this.startBtnEl.style.display = 'none';
     }
   }

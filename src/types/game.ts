@@ -130,12 +130,32 @@ export interface StallTelemetry {
   status: 'idle' | 'serving' | 'busy';
 }
 
+export interface TimelineEventDot {
+  id: string;
+  label: string;
+  progress: number; // 0..1 on timeline
+  kind: 'rush' | 'tip' | 'vip';
+}
+
 export interface LiveTelemetry {
   simulatedClock: string;
   satisfactionRate: number;
+  satisfactionDelta: number;
   trafficMultiplier: number;
   lightingMode: LightingMode;
   isFollowingCustomer: boolean;
+  weather: {
+    wind: string;
+    visibility: string;
+    temp: string;
+    pressure: string;
+  };
+  gse: {
+    supplyTrucks: [number, number];
+    cleaners: [number, number];
+    stallLights: [number, number];
+  };
+  timelineEvents: readonly TimelineEventDot[];
   stallTelemetry: Record<number, StallTelemetry>;
   logs: readonly MarketLogEntry[];
 }

@@ -12,6 +12,7 @@ import type {
   WorldSceneCallbacks,
 } from '../types/game';
 import { CustomerAgent } from './models/CustomerAgent';
+import { buildDioramaEnvironment, type DioramaAssets } from './models/DioramaBuilder';
 import {
   buildDecorationModel,
   buildStallModel,
@@ -56,11 +57,11 @@ export function getSlotLayout(slotIndex: number): SlotLayout {
   return layout;
 }
 
-const DUSK_SKY = new THREE.Color(0x4b5c7e);
-const NIGHT_SKY = new THREE.Color(0x060a14);
-const DUSK_AMBIENT = new THREE.Color(0xfef3c7);
+const DUSK_SKY = new THREE.Color(0x7dd3fc);
+const NIGHT_SKY = new THREE.Color(0x050811);
+const DUSK_AMBIENT = new THREE.Color(0xffffff);
 const NIGHT_AMBIENT = new THREE.Color(0x64748b);
-const DUSK_DIR = new THREE.Color(0xffedd5);
+const DUSK_DIR = new THREE.Color(0xfffbeb);
 const NIGHT_DIR = new THREE.Color(0x7dd3fc);
 
 export class WorldScene {
@@ -78,6 +79,7 @@ export class WorldScene {
   private readonly lanternMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly guideLineMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly windowMaterials: THREE.MeshStandardMaterial[] = [];
+  private dioramaAssets: DioramaAssets | null = null;
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
 
@@ -557,29 +559,41 @@ export class WorldScene {
     }
 
     this.ambientLight.color.copy(DUSK_AMBIENT).lerp(NIGHT_AMBIENT, this.nightBlend);
-    this.ambientLight.intensity = THREE.MathUtils.lerp(0.95, 0.65, this.nightBlend);
+    this.ambientLight.intensity = THREE.MathUtils.lerp(1.45, 0.58, this.nightBlend);
 
     this.directionalLight.color.copy(DUSK_DIR).lerp(NIGHT_DIR, this.nightBlend);
-    this.directionalLight.intensity = THREE.MathUtils.lerp(1.25, 0.72, this.nightBlend);
+    this.directionalLight.intensity = THREE.MathUtils.lerp(2.1, 0.65, this.nightBlend);
 
-    const pointIntensity = THREE.MathUtils.lerp(0.6, 2.2, this.nightBlend);
+    const pointIntensity = THREE.MathUtils.lerp(0.15, 2.4, this.nightBlend);
     for (const pt of this.streetPointLights) {
       pt.intensity = pointIntensity;
     }
 
-    const lanternEmissive = THREE.MathUtils.lerp(0.45, 1.45, this.nightBlend);
+    const lanternEmissive = THREE.MathUtils.lerp(0.15, 1.5, this.nightBlend);
     for (const mat of this.lanternMaterials) {
       mat.emissiveIntensity = lanternEmissive;
     }
 
-    const guideEmissive = THREE.MathUtils.lerp(0.25, 1.35, this.nightBlend);
+    const guideEmissive = THREE.MathUtils.lerp(0.12, 1.4, this.nightBlend);
     for (const mat of this.guideLineMaterials) {
       mat.emissiveIntensity = guideEmissive;
     }
 
-    const windowEmissive = THREE.MathUtils.lerp(0.15, 1.25, this.nightBlend);
+    const windowEmissive = THREE.MathUtils.lerp(0.05, 1.3, this.nightBlend);
     for (const mat of this.windowMaterials) {
       mat.emissiveIntensity = windowEmissive;
+    }
+
+    // Animate perimeter supply vehicles along loop curve
+    if (this.dioramaAssets) {
+      const { vehicles, vehicleCurve } = this.dioramaAssets;
+      for (const v of vehicles) {
+        v.progress = (v.progress + clampedDt * v.speed) % 1;
+        const pos = vehicleCurve.getPointAt(v.progress);
+        const nextPos = vehicleCurve.getPointAt((v.progress + 0.01) % 1);
+        v.group.position.copy(pos);
+        v.group.lookAt(nextPos);
+      }
     }
 
     // Animate tip icons
@@ -628,7 +642,8 @@ export class WorldScene {
       this.phase === 'open' ||
       this.customers.size > 0 ||
       this.tipIcons.size > 0 ||
-      this.followCustomerId !== null;
+      this.followCustomerId !== null ||
+      (this.dioramaAssets?.vehicles.length ?? 0) > 0;
 
     if (controlsChanged || isTransitioning || hasActiveAnimations) {
       this.needsRender = true;
@@ -703,72 +718,10 @@ export class WorldScene {
   }
 
   private buildEnvironment(): void {
-    // Ground plane (deep slate apron)
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(64, 64),
-      new THREE.MeshStandardMaterial({ color: 0x0a0f1d, roughness: 0.95 }),
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.02;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-
-    // Asphalt street (dark high-contrast)
-    const asphalt = new THREE.Mesh(
-      new THREE.BoxGeometry(6.4, 0.04, 38),
-      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }),
-    );
-    asphalt.position.y = 0;
-    asphalt.receiveShadow = true;
-    this.scene.add(asphalt);
-
-    // Left & right sidewalks + glowing amber curb guide strips
-    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-    const guideMat = new THREE.MeshStandardMaterial({
-      color: 0xfbbf24,
-      emissive: new THREE.Color(0xf59e0b),
-      emissiveIntensity: 1.25,
-      roughness: 0.25,
-    });
-    this.guideLineMaterials.push(guideMat);
-
-    for (const sx of [-6.2, 6.2]) {
-      const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.1, 38), sidewalkMat);
-      sidewalk.position.set(sx, 0.03, 0);
-      sidewalk.receiveShadow = true;
-      this.scene.add(sidewalk);
-
-      const curbX = sx < 0 ? -3.15 : 3.15;
-      const curbStrip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 36), guideMat);
-      curbStrip.position.set(curbX, 0.085, 0);
-      this.scene.add(curbStrip);
-
-      const outerEdgeX = sx < 0 ? -9.2 : 9.2;
-      const outerStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 36), guideMat);
-      outerEdgeX && outerStrip.position.set(outerEdgeX, 0.085, 0);
-      this.scene.add(outerStrip);
-    }
-
-    // Center dashed glowing street markings
-    const lineGeo = new THREE.BoxGeometry(0.14, 0.025, 1.5);
-    for (let z = -14; z <= 14; z += 3.2) {
-      const dash = new THREE.Mesh(lineGeo, guideMat);
-      dash.position.set(0, 0.025, z);
-      this.scene.add(dash);
-    }
-
-    // Glowing crosswalks at entrance (z = 12.2) and far end (z = -12.5)
-    const crossGeo = new THREE.BoxGeometry(0.35, 0.025, 1.1);
-    for (const cz of [-12.5, 12.2]) {
-      for (let cx = -2.4; cx <= 2.4; cx += 0.8) {
-        const bar = new THREE.Mesh(crossGeo, guideMat);
-        bar.position.set(cx, 0.026, cz);
-        this.scene.add(bar);
-      }
-    }
-
-    // Surrounding multi-story Taiwanese shophouse buildings with glowing windows
-    this.buildSurroundingBuildings();
+    const assets = buildDioramaEnvironment(this.scene);
+    this.dioramaAssets = assets;
+    this.windowMaterials.push(...assets.windowMaterials);
+    this.guideLineMaterials.push(...assets.guideLineMaterials);
 
     // 臺灣夜市 Entrance Archway at z = 14.5
     this.buildEntranceArchway(14.5);
@@ -797,75 +750,6 @@ export class WorldScene {
       crown.position.set(tx, 1.9, tz);
       crown.castShadow = true;
       this.scene.add(crown);
-    }
-  }
-
-  private buildSurroundingBuildings(): void {
-    const facadeMat = new THREE.MeshStandardMaterial({
-      color: 0x172033,
-      roughness: 0.82,
-      metalness: 0.15,
-    });
-    const roofTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x334155,
-      roughness: 0.7,
-    });
-    const warmWindowMat = new THREE.MeshStandardMaterial({
-      color: 0xfef08a,
-      emissive: new THREE.Color(0xfbbf24),
-      emissiveIntensity: 1.2,
-      roughness: 0.2,
-    });
-    const cyanWindowMat = new THREE.MeshStandardMaterial({
-      color: 0xbae6fd,
-      emissive: new THREE.Color(0x38bdf8),
-      emissiveIntensity: 0.85,
-      roughness: 0.2,
-    });
-    this.windowMaterials.push(warmWindowMat, cyanWindowMat);
-
-    const zPositions = [-11.5, -4.5, 2.5, 9.5];
-    const heights = [6.2, 8.0, 5.4, 7.2];
-
-    for (const side of [-1, 1]) {
-      const bx = side * 12.6;
-      zPositions.forEach((bz, idx) => {
-        const h = heights[(idx + (side > 0 ? 1 : 0)) % heights.length];
-        const w = 5.2;
-        const d = 5.8;
-
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), facadeMat);
-        body.position.set(bx, h / 2, bz);
-        body.castShadow = true;
-        body.receiveShadow = true;
-        this.scene.add(body);
-
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.28, d + 0.3), roofTrimMat);
-        roof.position.set(bx, h + 0.14, bz);
-        this.scene.add(roof);
-
-        // Glowing window strips facing the night market street
-        const faceX = side < 0 ? bx + w / 2 + 0.02 : bx - w / 2 - 0.02;
-        const floors = Math.floor(h / 1.8);
-        for (let f = 1; f <= floors; f++) {
-          const wy = f * 1.55;
-          const winMat = (f + idx) % 3 === 0 ? cyanWindowMat : warmWindowMat;
-          const winStrip = new THREE.Mesh(
-            new THREE.BoxGeometry(0.06, 0.55, d - 1.2),
-            winMat,
-          );
-          winStrip.position.set(faceX, wy, bz);
-          this.scene.add(winStrip);
-        }
-
-        // Rooftop water tower / AC unit silhouette
-        const tank = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.45, 0.45, 0.9, 10),
-          roofTrimMat,
-        );
-        tank.position.set(bx + side * 0.8, h + 0.7, bz - 1.1);
-        this.scene.add(tank);
-      });
     }
   }
 
