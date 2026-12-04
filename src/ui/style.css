@@ -871,6 +871,12 @@ button:disabled {
   }
 }
 
+@media (max-width: 640px) {
+  .timeline-event-text {
+    display: none;
+  }
+}
+
 .btn-primary-cta {
   display: inline-flex;
   align-items: center;

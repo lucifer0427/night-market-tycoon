@@ -341,7 +341,7 @@ export class HUD {
     this.bottomHintEl = createEl('span', 'hud-bottom-hint', '');
     timelineWrap.append(timelineLabels, this.timelineTrackEl, this.bottomHintEl);
 
-    this.startBtnEl = createBtn('btn-primary-cta', '🌙 開張營業', () => {
+    this.startBtnEl = createBtn('btn-primary-cta', '🌙 夜市開張！', () => {
       this.closeDrawer();
       this.actions.onStartNight();
     });
@@ -350,6 +350,17 @@ export class HUD {
 
     this.shellEl.append(this.topBarEl, this.telemetryGridEl, this.bottomBarEl);
     this.root.append(this.shellEl, this.toastContainerEl, this.drawerHostEl);
+
+    document.addEventListener('pointerdown', (event) => {
+      if (this.menuOpen && !menuWrap.contains(event.target as Node)) {
+        this.closeMenu();
+      }
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.menuOpen) {
+        this.closeMenu();
+      }
+    });
   }
 
   private closeMenu(): void {
@@ -588,7 +599,10 @@ export class HUD {
       const dot = createEl('span', `timeline-event-dot is-${ev.kind}`);
       dot.style.left = `${(ev.progress * 100).toFixed(1)}%`;
       dot.title = ev.label;
-      dot.textContent = `● ${ev.label}`;
+      dot.append(
+        createEl('span', undefined, '●'),
+        createEl('span', 'timeline-event-text', ` ${ev.label}`),
+      );
       return dot;
     });
     this.timelineEventsEl.replaceChildren(...dotNodes);
@@ -596,7 +610,7 @@ export class HUD {
     if (snapshot.phase === 'prep') {
       this.bottomHintEl.textContent =
         snapshot.stalls.length === 0
-          ? '點擊發光空地擺出第一個攤位，或按右側「開張營業」'
+          ? '點擊發光空地擺出第一個攤位，或按右側「夜市開張」'
           : '擺好攤位與裝飾後，按右側即可開張迎客';
       this.startBtnEl.style.display = '';
     } else if (snapshot.phase === 'open') {

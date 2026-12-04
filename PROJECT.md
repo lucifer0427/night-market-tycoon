@@ -17,20 +17,23 @@ A kid-friendly (elementary school students / 國小學童) 3D night market simul
 │   ├── types/
 │   │   └── game.ts                # Layer 0: shared TypeScript types & interfaces
 │   ├── data/
+│   │   ├── gacha.ts               # Layer 1: Taiwan collectible gacha catalog
 │   │   └── stalls.ts              # Layer 1: 6 stalls, 3 decorations, pricing & upgrade helpers
 │   ├── game/
 │   │   ├── Economy.ts             # Layer 2: coins, popularity, pricing, daily ledger, upgrades
 │   │   ├── SaveManager.ts         # Layer 2: localStorage persistence, schema validation, reset
-│   │   ├── SoundFX.ts             # Layer 3: Web Audio API procedural SFX + mute
-│   │   ├── WorldScene.ts          # Layer 3: Three.js scene, OrbitControls, Raycaster, lighting
-│   │   ├── GameEngine.ts          # Layer 4: Prep -> Open (~45s) -> Summary loop & coordinator
+│   │   ├── SoundFX.ts             # Layer 3: Web Audio API procedural SFX, iOS unlock & pentatonic BGM
+│   │   ├── WorldScene.ts          # Layer 3: Three.js diorama, Bloom, Day/Night, Follow Camera
+│   │   ├── GameEngine.ts          # Layer 4: Prep -> Open -> Summary loop, LiveTelemetry & logs
 │   │   └── models/
+│   │       ├── DioramaBuilder.ts  # Layer 3: procedural wet asphalt, curtain-wall shophouses & vehicles
 │   │       ├── StallBuilder.ts    # Layer 3: procedural 3D stalls, decorations, plots, Lv1-3
 │   │       └── CustomerAgent.ts   # Layer 3: Q-version 3D customers & projected HTML overlays
 │   └── ui/
-│       ├── style.css              # Kid-friendly warm theme, >=44px touch targets, responsive
-│       ├── HUD.ts                 # Top bar, bottom CTA, build/manage drawer
-│       └── Modals.ts              # Settlement report card, Culture Encyclopedia, 3-step tutorial
+│       ├── style.css              # Dark Glassmorphism telemetry theme, >=44px touch targets, responsive
+│       ├── HUD.ts                 # Single-line top bar, FIDS/ATC/METAR/OTP/GSE panels, event timeline
+│       ├── MiniGames.ts           # Interactive stall mini-games
+│       └── Modals.ts              # Settlement report card, Culture Encyclopedia, Gacha, Tutorial
 ├── tests/
 │   └── economy.test.ts            # Vitest unit tests for Economy, stalls & SaveManager
 └── e2e/                           # Opaque-box E2E test suite (owned by E2E Testing Track)

@@ -55,18 +55,28 @@ window.addEventListener('click', unlockAudio, { passive: true });
 window.addEventListener('keydown', unlockAudio, { passive: true });
 
 let lastTimestamp = performance.now();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    lastTimestamp = performance.now();
+  }
+});
+
 const frameLoop = (now: number): void => {
-  let remaining = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 1.0);
-  lastTimestamp = now;
-  if (remaining <= 0.0001) {
-    engine.tick(0, true);
-  } else {
-    while (remaining > 0.0001) {
-      const step = Math.min(remaining, 0.1);
-      remaining -= step;
-      const isFinalStep = remaining <= 0.0001;
-      engine.tick(step, isFinalStep);
+  if (!document.hidden) {
+    let remaining = Math.min(Math.max((now - lastTimestamp) / 1000, 0), 1.0);
+    lastTimestamp = now;
+    if (remaining <= 0.0001) {
+      engine.tick(0, true);
+    } else {
+      while (remaining > 0.0001) {
+        const step = Math.min(remaining, 0.1);
+        remaining -= step;
+        const isFinalStep = remaining <= 0.0001;
+        engine.tick(step, isFinalStep);
+      }
     }
+  } else {
+    lastTimestamp = now;
   }
   window.requestAnimationFrame(frameLoop);
 };
